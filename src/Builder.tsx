@@ -77,7 +77,7 @@ export default function Builder({ fen, family, side, covered, band, costs, names
         return (
           <button type="button" className="candidate" key={r.san} data-mine={r.mine || undefined} onClick={() => onPlay(r.san)}
             {...peekable(() => onPeek({ on: fen, from: fen, line: [r.san] }), () => onPeek(null))}
-            aria-description={r.mine ? 'In your repertoire: play it' : 'Play and add to your repertoire'}>
+            aria-description={r.mine ? 'In your repertoire: play it' : 'New move: play it, then save it'}>
             <span className="san"><b>{r.mine && '✓ '}{r.san}{r === best && <em>Suggested</em>}</b><small>{short(names[r.san] || r.name)}{costs[r.san] && <i>, ~{plural(costs[r.san], 'move', 'moves')} to learn</i>}</small></span>
             <span className="masters">{share(r.masters)}</span>
             {peers && <span>{share(r.share)}</span>}
@@ -94,7 +94,7 @@ export default function Builder({ fen, family, side, covered, band, costs, names
       {rows.length > 0 && problem && <p>{problem}</p>}
       {why && <p className="why">{reason(fen, why, rows)}</p>}
       {Object.keys(costs).length > 0 && <p className="saved">Moves to learn is a rough estimate of the work each choice brings until you reach your coverage goal.</p>}
-      {best && <div className="dock"><button type="button" className="primary" onClick={() => onPlay(best.san)}>Add {best.san}</button></div>}
+      {best && <div className="dock"><button type="button" className="primary" onClick={() => onPlay(best.san)}>Play {best.san}</button></div>}
     </section>
   )
 }

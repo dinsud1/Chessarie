@@ -2,7 +2,7 @@
 
 A free chess repertoire app that runs in your browser, on a computer or phone, and offline: https://noasudaric-commits.github.io/linija/
 
-- **Repertoire:** any number of repertoires for White and Black. Play moves on the board and they are saved. See what masters and players of a chosen rating play, with Stockfish evaluations.
+- **Repertoire:** any number of repertoires for White and Black. Try moves on the board and save the ones you want to keep. See what masters and players of a chosen rating play, with Stockfish evaluations.
 - **Training:** spaced repetition of the repertoire you choose. The opponent sometimes makes a mistake for you to punish.
 - **Games:** link Lichess and Chess.com, review games move by move and see where you leave your repertoire.
 - **Puzzles:** classic Lichess puzzles, positions from your repertoire and mistakes from your own games.

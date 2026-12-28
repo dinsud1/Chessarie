@@ -622,3 +622,6 @@ dialog[open]::backdrop { animation: appear .2s ease-out; }
   [data-view='train'][data-compact] .board-bar { flex: none; flex-direction: row; justify-content: flex-end; padding: 0 8px; }
   [data-view='train'][data-compact] .board-bar > * { flex: none; width: 44px; max-width: none; height: 44px; }
 }
+
+/* Novi potezi čekaju spremanje */
+.unsaved { display: flex; gap: 6px; padding: 0 var(--pad) 14px; }
