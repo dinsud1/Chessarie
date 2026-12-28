@@ -21,8 +21,8 @@ export function expected(cp: number): number {
   return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1)
 }
 
-/** Točnost poteza u postocima po Lichessovoj formuli. */
-export const accuracyOf = (before: number, after: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, before - after) * 100) - 3.1669))
+/** Točnost poteza u postocima po Lichessovoj formuli; bod više jer ni analiza nije savršena. */
+export const accuracyOf = (before: number, after: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, before - after) * 100) - 2.1669))
 
 export function byLoss(loss: number): Label {
   return loss <= 0 ? 'best' : loss <= 0.02 ? 'excellent' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'
@@ -97,11 +97,33 @@ export function reviewRows(moves: string[], looks: Look[]): Row[] {
   return rows
 }
 
+const deviation = (list: number[]) => {
+  const mean = list.reduce((sum, n) => sum + n, 0) / list.length
+  return Math.sqrt(list.reduce((sum, n) => sum + (n - mean) ** 2, 0) / list.length)
+}
+
+/** Točnost cijele partije kao na Lichessu. Običan prosjek bi je napuhao: potezi u napetim dijelovima nose više, a harmonijska sredina ne da da dobri potezi sakriju grubu pogrešku. */
+function gameAccuracy(rows: Row[], color: 'w' | 'b'): number {
+  const win = [rows[0]?.before ?? 0.5, ...rows.map((r) => r.white)].map((p) => p * 100)
+  const size = Math.max(2, Math.min(8, Math.floor(rows.length / 10)))
+  let count = 0, weights = 0, weighted = 0, inverse = 0
+  for (const [i, { accuracy }] of rows.entries()) {
+    if ((i % 2 === 0) !== (color === 'w')) continue
+    const from = Math.max(0, i - (size - 2))
+    const weight = Math.max(0.5, Math.min(12, deviation(win.slice(from, from + size))))
+    count++
+    weights += weight
+    weighted += accuracy * weight
+    inverse += 1 / Math.max(1, accuracy)
+  }
+  return count ? (weighted / weights + count / inverse) / 2 : 0
+}
+
 export function summary(rows: Row[], color: 'w' | 'b') {
   const mine = rows.filter((_, i) => (i % 2 === 0) === (color === 'w'))
   const counts: Partial<Record<Label, number>> = {}
   for (const { label } of mine) counts[label] = (counts[label] ?? 0) + 1
-  return { accuracy: mine.length ? mine.reduce((sum, r) => sum + r.accuracy, 0) / mine.length : 0, counts }
+  return { accuracy: gameAccuracy(rows, color), counts }
 }
 
 export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }
