@@ -7,9 +7,13 @@ import type { RepertoireSide } from './repertoireStorage.ts'
 export type GameReport = {
   id: string; title: string; color: RepertoireSide; book: number; bookName: string; day: string; time?: string; score: number | null; moves: string[]; path: string[]
   played?: string; expected: string[]; kind: 'you' | 'gap' | 'end'
+  /** Rejting bijeloga i crnoga. */
+  elo?: (number | undefined)[]
   /** Uvezena partija u kojoj ne igraš ti: samo pregled, bez zadataka. */
   foreign?: true
 }
+
+const eloOf = (h: Record<string, string>) => [h.WhiteElo, h.BlackElo].map((n) => Number(n) || undefined)
 
 export function reviewGames(pgn: string, user: string, books: Record<RepertoireSide, Parked[]>): GameReport[] {
   const name = user.trim().toLowerCase()
@@ -34,7 +38,7 @@ export function reviewGames(pgn: string, user: string, books: Record<RepertoireS
     const mine = (i % 2 === 0) === (color === 'w')
     const kind = !expected.length || i === moves.length ? 'end' : mine ? 'you' : 'gap'
     const won = { '1-0': 'w', '0-1': 'b' }[h.Result ?? '']
-    return [{ day: h.UTCDate || h.Date || '', time: h.UTCTime || '', score: won ? Number(won === color) : h.Result === '1/2-1/2' ? 0.5 : null, id: h.Link || h.Site?.startsWith('http') && h.Site || moves.join(' '), book, bookName: books[color][book].name, title: `${h.White} – ${h.Black} ${h.Result ?? ''}`, color, moves, path: moves.slice(0, i), played: moves[i], expected, kind }]
+    return [{ elo: eloOf(h), day: h.UTCDate || h.Date || '', time: h.UTCTime || '', score: won ? Number(won === color) : h.Result === '1/2-1/2' ? 0.5 : null, id: h.Link || h.Site?.startsWith('http') && h.Site || moves.join(' '), book, bookName: books[color][book].name, title: `${h.White} – ${h.Black} ${h.Result ?? ''}`, color, moves, path: moves.slice(0, i), played: moves[i], expected, kind }]
   })
 }
 
@@ -103,7 +107,7 @@ export async function importGames(input: string, mine: (name: string) => boolean
     if (h.FEN || !moves.length) return []
     const name = (value: string | undefined, side: string) => (value && value !== '?' ? value : side)
     const white = mine(h.White ?? ''), black = mine(h.Black ?? '')
-    return [{ id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
+    return [{ elo: eloOf(h), id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
   })
   if (!found.length) throw new Error(custom ? 'Only games from the normal starting position can be reviewed.' : 'No game was found here. Paste the PGN or just the moves, such as 1. e4 e5 2. Nf3.')
   return found

@@ -2,11 +2,13 @@ import { Chess } from 'chess.js'
 import { epd } from './explorer.ts'
 import { isMate } from './score.ts'
 import { openings } from './openings.ts'
-import { isEndgame, isFreeCapture, isSacrifice } from './brilliant.ts'
+import { difficulty, isEndgame, isFreeCapture, isSacrifice } from './brilliant.ts'
 
 export type Label = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'
 /** Ocjena iz perspektive strane na potezu; `second` je druga najbolja mogućnost, ako postoji. */
 export type Look = { cp: number; best: string; pv: string[]; second?: number }
+/** Rejting bijeloga i crnoga, ako je poznat. */
+export type Elo = (number | undefined)[]
 export type Row = { san: string; label: Label; before: number; after: number; accuracy: number; best: string; white: number }
 
 /** Naziv i boja oznake. Zelena je samo ovdje, kao na Chess.comu; ostatak sučelja je nema. Crteži su u Badge.tsx. */
@@ -37,19 +39,20 @@ export function bookPlies(fens: string[]): number {
 
 /** Granice koje Chess.com ne objavljuje; ove su Linijina procjena. */
 const winning = 0.7, losing = 0.3
-/** Potpuno dobiveno: oko sedam pješaka prednosti. */
-const decided = 0.93
+/** Naša procjena: što jači igrač, to žrtva mora biti teža (`hard`, v. `difficulty`), a partija prije nje manje dobivena (`decided`, deset ili sedam pješaka). */
+const demands = (rating = 1500) => (rating < 1500 ? { hard: 1, decided: expected(1000) } : { hard: rating < 2100 ? 2 : 3, decided: 0.93 })
 
-type Moment = { fen: string; san: string; best: boolean; loss: number; before: number; after: number; second?: number }
+type Moment = { fen: string; san: string; best: boolean; loss: number; before: number; after: number; second?: number; /** Rejting igrača; bez njega vrijede pravila za 1500. */ rating?: number }
 
 /** Dobra žrtva: najbolji ili gotovo najbolji potez, pozicija nakon njega nije loša, a bez njega partija nije već dobivena. */
-export function isBrilliant({ fen, san, best, loss, before, after, second }: Moment): boolean {
+export function isBrilliant({ fen, san, best, loss, before, after, second, rating }: Moment): boolean {
   if (loss > 0.02 || after < 0.45 || second === undefined) return false
   const without = best ? second : before
+  const { hard, decided } = demands(rating)
   if (without >= decided) return false
   // U završnici žrtva mora biti jedini dobar potez.
   if (isEndgame(fen) && !(best && before - second >= 0.1)) return false
-  return isSacrifice(fen, san)
+  return isSacrifice(fen, san) && difficulty(fen, san) >= hard
 }
 
 const outcome = (points: number) => (points >= winning ? 2 : points > losing ? 1 : 0)
@@ -68,7 +71,7 @@ export function isGreat({ fen, san, best, before, second }: Moment, earlier?: nu
 /** Žrtve vrijedi provjeriti dublje: plitka analiza ih često ne razumije. */
 export const doubtful = (rows: Row[], fens: string[]) => rows.flatMap((r, i) => (r.label !== 'book' && r.before - r.after <= 0.25 && isSacrifice(fens[i], r.san) ? [i] : []))
 
-export function reviewRows(moves: string[], looks: Look[]): Row[] {
+export function reviewRows(moves: string[], looks: Look[], elo: Elo = []): Row[] {
   const game = new Chess()
   const played = moves.map((san) => game.move(san))
   const fens = [new Chess().fen(), ...played.map((m) => m.after)]
@@ -85,7 +88,7 @@ export function reviewRows(moves: string[], looks: Look[]): Row[] {
     const second = now.second === undefined ? undefined : expected(now.second)
     const recapture = i > 0 && played[i - 1].captured !== undefined && played[i - 1].to === move.to
     const slip = i > 0 ? rows[i - 1].before - rows[i - 1].after : 0
-    const moment: Moment = { fen: fens[i], san: move.san, best: isBest, loss, before, after, second }
+    const moment: Moment = { fen: fens[i], san: move.san, best: isBest, loss, before, after, second, rating: elo[i % 2] }
     const earlier = i > 0 ? 1 - rows[i - 1].before : undefined
     let label = byLoss(loss)
     if (i < book && loss < 0.1 && !isMate(now.cp)) label = 'book'

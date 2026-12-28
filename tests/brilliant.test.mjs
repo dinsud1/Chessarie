@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Chess } from 'chess.js'
-import { isFreeCapture, isSacrifice } from '../src/brilliant.ts'
+import { difficulty, isFreeCapture, isSacrifice } from '../src/brilliant.ts'
 import { isBrilliant, isGreat } from '../src/gamereview.ts'
 
 const at = (moves) => { const g = new Chess(); for (const m of moves.split(' ')) g.move(m); return g.fen() }
@@ -37,6 +37,19 @@ test('Brilliant needs a sound sacrifice in a game that is not already won', () =
   const ending = { ...move, fen: '2r3k1/pp3ppp/8/8/8/2N5/PPP2PPP/1K1R4 b - - 0 1', san: 'Rxc3' }
   assert.equal(isBrilliant({ ...ending, second: 0.75 }), false)
   assert.equal(isBrilliant({ ...ending, second: 0.6 }), true)
+})
+
+test('a sacrifice must be harder to find the higher the rating', () => {
+  // Dama za lovca, a odmah zatim pada protivnikova dama.
+  const queen = at('e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Ne5 Bf4 Qf6 Qd2 Bc5 Nb5 a6 Nxc7+ Kd8 Nxa8 Ne7 Nc3 Ng4 e5 Bxf2+')
+  assert.deepEqual([difficulty(queen, 'Qxf2'), difficulty(opera, 'Nxb5'), difficulty(byrne, 'Be6')], [1, 2, 3])
+  const shown = (move) => [undefined, 1300, 1499, 1500, 2099, 2100].map((rating) => isBrilliant({ best: true, loss: 0, before: 0.98, after: 0.98, second: 0.92, ...move, rating }))
+  assert.deepEqual(shown({ fen: queen, san: 'Qxf2' }), [false, true, true, false, false, false])
+  assert.deepEqual(shown({ fen: opera, san: 'Nxb5' }), [true, true, true, true, true, false])
+  assert.deepEqual(shown({ fen: byrne, san: 'Be6' }), [true, true, true, true, true, true])
+  // Uz 7,6 pješaka prednosti i bez tog poteza jači igrač to već dobiva.
+  assert.deepEqual(shown({ fen: byrne, san: 'Be6', second: 0.943 }), [false, true, true, false, false, false])
+  assert.equal(isSacrifice(at('e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 d4 exd4'), 'Qxd4'), false)
 })
 
 test('Great decides the outcome and is not an obvious capture, check evasion or mate', () => {

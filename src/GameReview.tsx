@@ -25,7 +25,7 @@ async function build(report: GameReport, progress: (done: number, total: number)
     if (position.isGameOver()) { looks.push({ cp: position.isCheckmate() ? -mated : 0, best: '', pv: [] }); continue }
     looks.push(await see(fen, 13))
   }
-  let rows = reviewRows(report.moves, looks)
+  let rows = reviewRows(report.moves, looks, report.elo)
   // Žrtve plitka analiza često krivo ocijeni, pa se pozicije prije i poslije njih gledaju dublje.
   for (const ply of doubtful(rows, fens).slice(0, 8)) {
     for (const at of [ply, ply + 1]) {
@@ -33,7 +33,7 @@ async function build(report: GameReport, progress: (done: number, total: number)
       if (!new Chess(fens[at]).isGameOver()) looks[at] = await see(fens[at], 18)
     }
   }
-  rows = reviewRows(report.moves, looks)
+  rows = reviewRows(report.moves, looks, report.elo)
   const done = { fens, looks, rows }
   ready.set(report.id, done)
   return done
@@ -120,7 +120,7 @@ export default function GameReview({ report, ply, extra, fen, onPeek, onLine, on
   const percent = (n: number) => `${Math.round(n * 100)}%`
   const why = !row ? '' : row.label === 'book' ? 'A move from a known opening.'
     : weak ? `${bestSan} is better${idea(fens[ply - 1], bestSan) && ` (${idea(fens[ply - 1], bestSan)})`}. The expected score fell from ${percent(row.before)} to ${percent(row.after)}.${kind !== 'other' ? ` ${kindNames[kind][0]}.` : ''}`
-    : [idea(fens[ply - 1], row.san) && `It ${idea(fens[ply - 1], row.san)}.`, bestSan && bestSan !== row.san && `Stockfish’s first choice is ${bestSan}.`, row.label === 'great' && 'It was the move that decided the outcome here: everything else was clearly weaker.', row.label === 'brilliant' && `A sound sacrifice: the opponent can take the piece, ${row.after >= 0.7 ? 'and the sacrifice still wins.' : 'and the position still holds.'}`].filter(Boolean).join(' ')
+    : [idea(fens[ply - 1], row.san) && `It ${idea(fens[ply - 1], row.san)}.`, bestSan && bestSan !== row.san && `Stockfish’s first choice is ${bestSan}.`, row.label === 'great' && 'It was the move that decided the outcome here: everything else was clearly weaker.', row.label === 'brilliant' && `A sound sacrifice: the opponent can take the piece, ${row.after >= 0.7 ? 'and the sacrifice still wins.' : 'and the position still holds.'}${report.elo?.[(ply + 1) % 2] ? ` Hard to find for a player rated ${report.elo[(ply + 1) % 2]}.` : ''}`].filter(Boolean).join(' ')
   const sides = [summary(rows, 'w'), summary(rows, 'b')]
   const points = [0.5, ...rows.map((r) => r.white)]
   const x = (i: number) => (100 * i) / (points.length - 1 || 1)
@@ -149,7 +149,7 @@ export default function GameReview({ report, ply, extra, fen, onPeek, onLine, on
       <div className="moves" ref={list}>{rows.map((r, i) => <Fragment key={i}>{i % 2 === 0 && <small>{i / 2 + 1}.</small>}<button type="button" aria-current={ply === i + 1 ? 'step' : undefined} {...peekable(() => onPeek({ on: fen, from: fens[i], line: [r.san] }), () => onPeek(null))} onClick={() => onPly(i + 1)}>{r.san}{loud.includes(r.label) && <Badge label={r.label} />}</button></Fragment>)}</div>
       {ply > 0 && <button type="button" className="quiet" onClick={() => onPly(0)}>Show the summary</button>}
       {!extra.length && <p className="saved">Play any move on the board to see what would have happened. The game itself does not change.</p>}
-      <p className="saved">Labels follow the rules Chess.com has published. Their exact limits depend on rating and are not public, so results can differ.</p>
+      <p className="saved">Labels follow the rules Chess.com has published. Their exact limits depend on rating and are not public, so results can differ. Brilliant is our own estimate: the higher the player’s rating, the harder the sacrifice must be.</p>
       <button type="button" className="quiet" onClick={onClose}>Back to games</button>
     </section>
   )

@@ -42,7 +42,9 @@ export function offered(fen: string, san: string): number {
   if (game.isGameOver() || move.promotion) return 0
   const given = gives(game, move.captured)
   if (!given) return 0
-  // Izmjena na dva polja nije žrtva: nakon uzimanja odmah uzimam jednako vrijedno.
+  // Povučena figura koja se sama nudi žrtva je i kad se drugdje isplati (dama za lovca, pa protivnikova dama).
+  if (given.square === move.to) return given.net
+  // Izmjena na dva polja nije žrtva: obje su figure već visjele, pa nakon uzimanja odmah uzimam jednako vrijedno.
   game.move(cheapest(takes(game, given.square)))
   const back = game.isGameOver() ? 0 : loot(game).gain
   return back >= given.gain ? 0 : given.net
@@ -56,6 +58,17 @@ export function isSacrifice(fen: string, san: string): boolean {
     const game = new Chess(m.after)
     return !game.isGameOver() && !gives(game, m.captured)
   })
+}
+
+/** Koliko je žrtvu teško naći, od 1 do 3: teže je ako se materijal ne vraća odmah i ako potez nije ni šah ni uzimanje. */
+export function difficulty(fen: string, san: string): number {
+  const game = new Chess(fen)
+  const move = game.move(san)
+  const quiet = !move.captured && !game.inCheck()
+  const given = gives(game, move.captured)
+  if (given) game.move(cheapest(takes(game, given.square)))
+  const soon = given !== null && (loot(game).gain >= given.gain || game.moves().some((m) => m.endsWith('#')))
+  return 1 + Number(!soon) + Number(quiet)
 }
 
 /** Uzimanje nebranjene ili vrjednije figure svatko vidi, pa ne može biti „Great”. */
