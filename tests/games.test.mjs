@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyGames, downloadGames, habits, reviewGames } from '../src/games.ts'
+import { applyGames, downloadGames, habits, importGames, reviewGames } from '../src/games.ts'
 
 const book = (variations, side) => [{ name: 'Glavni', side, repertoire: { history: [], variations } }]
 const rep = { w: book({ e4: { e5: { Nf3: {} } } }, 'w'), b: book({ e4: { c5: {} } }, 'b') }
@@ -38,4 +38,19 @@ test('hits from new games count as reviews once, and only when due', () => {
   assert.deepEqual(Object.keys(first.cards), ['w  > e4', 'w e4 e5 > Nf3'])
   assert.equal(applyGames(first.cards, reports, rep, first.seen, 1e15).hits, 0)
   assert.equal(applyGames(first.cards, reports, rep, [], 1000).hits, 0)
+})
+
+test('imports any game for review, own or foreign, from PGN, moves or a Lichess link', async () => {
+  const mine = (name) => name.toLowerCase() === 'ja'
+  const [foreign, own] = await importGames([game('a', 'b', '1. e4 {hi} e5 (1... c5) 2. Nf3'), game('c', 'Ja', '1. d4 d5')].join('\n'), mine)
+  assert.deepEqual([foreign.foreign, foreign.color, foreign.moves, foreign.title], [true, 'w', ['e4', 'e5', 'Nf3'], 'a – b *'])
+  assert.deepEqual([own.foreign, own.color], [undefined, 'b'])
+  assert.equal((await importGames('\ufeff1. e4 e5 2. Nf3 ½-½', mine))[0].title, 'White – Black 1/2-1/2')
+  const load = async (url) => new Response(url === 'https://lichess.org/game/export/q7ZvsdUF' ? game('a', 'b', '1. e4') : '', { status: url.endsWith('q7ZvsdUF') ? 200 : 404 })
+  assert.deepEqual((await importGames('https://lichess.org/q7ZvsdUF/black#12', mine, load))[0].moves, ['e4'])
+  assert.deepEqual((await importGames('lichess.org/q7ZvsdUFabcd', mine, load))[0].moves, ['e4'])
+  await assert.rejects(importGames('https://lichess.org/analysis', mine, load), /no game at that link/)
+  await assert.rejects(importGames('https://www.chess.com/game/live/1', mine), /copy the PGN/)
+  await assert.rejects(importGames('hello', mine), /No game was found/)
+  await assert.rejects(importGames('[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 *', mine), /normal starting position/)
 })

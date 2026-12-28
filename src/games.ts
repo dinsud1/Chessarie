@@ -7,6 +7,8 @@ import type { RepertoireSide } from './repertoireStorage.ts'
 export type GameReport = {
   id: string; title: string; color: RepertoireSide; book: number; bookName: string; day: string; time?: string; score: number | null; moves: string[]; path: string[]
   played?: string; expected: string[]; kind: 'you' | 'gap' | 'end'
+  /** Uvezena partija u kojoj ne igraš ti: samo pregled, bez zadataka. */
+  foreign?: true
 }
 
 export function reviewGames(pgn: string, user: string, books: Record<RepertoireSide, Parked[]>): GameReport[] {
@@ -78,18 +80,42 @@ export function applyGames(cards: Cards, reports: GameReport[], books: Record<Re
 
 export type Site = 'Lichess' | 'Chess.com'
 
+async function get(site: Site, url: string, missing: string, load: typeof fetch) {
+  const response = await load(url).catch(() => { throw new Error(`${site} is not reachable. Check your internet connection.`) })
+  if (response.ok) return response
+  throw new Error(response.status === 404 ? `${site}: ${missing}`
+    : response.status === 429 ? `${site}: too many requests, wait a minute.` : `${site}: error ${response.status}.`)
+}
+
+/** Partije za pregled iz zalijepljenog PGN-a, datoteke ili poveznice na Lichess partiju. Ne ulaze u statistiku. */
+export async function importGames(input: string, mine: (name: string) => boolean, load: typeof fetch = fetch): Promise<GameReport[]> {
+  let text = input.trim()
+  const lichess = /^(?:https?:\/\/)?(?:www\.)?lichess\.org\/(\w{8})(?:\w{4})?(?:[/?#]|$)/.exec(text)
+  if (lichess) text = await (await get('Lichess', `https://lichess.org/game/export/${lichess[1]}`, 'there is no game at that link.', load)).text()
+  else if (/^(https?:\/\/)?(www\.)?chess\.com\//i.test(text)) throw new Error('Chess.com does not share games by link. Open the game there, choose Share, copy the PGN and paste it here.')
+  let custom = false
+  const found = text.split(/\n(?=\[Event )/).flatMap((pgn): GameReport[] => {
+    const game = new Chess()
+    try { game.loadPgn(pgn.trim().replace(/½-½/g, '1/2-1/2')) } catch { return [] }
+    const h = game.getHeaders()
+    const moves = game.history()
+    if (h.FEN) custom = true
+    if (h.FEN || !moves.length) return []
+    const name = (value: string | undefined, side: string) => (value && value !== '?' ? value : side)
+    const white = mine(h.White ?? ''), black = mine(h.Black ?? '')
+    return [{ id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
+  })
+  if (!found.length) throw new Error(custom ? 'Only games from the normal starting position can be reviewed.' : 'No game was found here. Paste the PGN or just the moves, such as 1. e4 e5 2. Nf3.')
+  return found
+}
+
 /** Zadnjih 50 partija s Lichessa ili zadnja dva mjeseca s partijama na Chess.comu. */
 export async function downloadGames(site: Site, user: string, load: typeof fetch = fetch): Promise<string> {
-  const get = async (url: string) => {
-    const response = await load(url).catch(() => { throw new Error(`${site} is not reachable. Check your internet connection.`) })
-    if (response.ok) return response
-    throw new Error(response.status === 404 ? `${site}: there is no user with that name.`
-      : response.status === 429 ? `${site}: too many requests, wait a minute.` : `${site}: error ${response.status}.`)
-  }
+  const page = (url: string) => get(site, url, 'there is no user with that name.', load)
   const name = encodeURIComponent(user.trim().toLowerCase())
-  if (site === 'Lichess') return (await get(`https://lichess.org/api/games/user/${name}?max=50`)).text()
-  const { archives }: { archives: string[] } = await (await get(`https://api.chess.com/pub/player/${name}/games/archives`)).json()
+  if (site === 'Lichess') return (await page(`https://lichess.org/api/games/user/${name}?max=50`)).text()
+  const { archives }: { archives: string[] } = await (await page(`https://api.chess.com/pub/player/${name}/games/archives`)).json()
   const months: string[] = []
-  for (const url of archives.slice(-2).reverse()) months.push((await (await get(`${url}/pgn`)).text()).trim())
+  for (const url of archives.slice(-2).reverse()) months.push((await (await page(`${url}/pgn`)).text()).trim())
   return months.join('\n\n')
 }

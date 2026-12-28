@@ -36,6 +36,7 @@ import ScorePill from './ScorePill.tsx'
 import { showScore } from './score.ts'
 import type { Model } from './models.ts'
 import GameReview from './GameReview.tsx'
+import ImportGame from './ImportGame.tsx'
 import { labels, reviewOf } from './gamereview.ts'
 import About from './About'
 import { keepStorage } from './offline.ts'
@@ -690,6 +691,10 @@ export default function App() {
     }
   }
 
+  function openReview(report: GameReport) {
+    setPreview(null); setPuzzle(null); setNote(''); setReview({ report, ply: 0 }); setTab('review')
+  }
+
   function openPuzzle(next: Puzzle) {
     const ready = { ...next, me: next.fen.split(' ')[1] as RepertoireSide }
     setTab('puzzle')
@@ -1056,10 +1061,11 @@ export default function App() {
           if ((free.path.length || free.fen !== newFree().fen) && await ask('Start a new game? The moves and position on this board will be lost.', ['New game', 'Cancel']) !== 'New game') return
           changeFree(newFree())
         }} />}
+      {tab === 'games' && !preview && <ImportGame onReview={openReview} />}
       {tab === 'games' && (
         <Games
           key={fresh} on={fen} onPeek={setPeek} onTrack={() => void track()} onAccounts={() => { setMe(readMe(localStorage)); setFresh((n) => n + 1) }}
-          onReview={(report) => { setPreview(null); setPuzzle(null); setNote(''); setReview({ report, ply: 0 }); setTab('review') }}
+          onReview={openReview}
           repertoires={books}
           preview={preview} onPreview={setPreview} cards={cards} onCards={saveCards}
           onPractice={practise}

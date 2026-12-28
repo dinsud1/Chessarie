@@ -113,7 +113,7 @@ export default function GameReview({ report, ply, extra, fen, onPeek, onLine, on
 
   const { rows, fens, looks } = data
   const row = rows[ply - 1]
-  const mine = ply > 0 && (ply % 2 === 1) === (report.color === 'w')
+  const mine = !report.foreign && ply > 0 && (ply % 2 === 1) === (report.color === 'w')
   const bestSan = row?.best ? new Chess(fens[ply - 1]).move({ from: row.best.slice(0, 2), to: row.best.slice(2, 4), promotion: row.best[4] }).san : ''
   const weak = row && weakLabels.includes(row.label)
   const kind = weak && row.label !== 'inaccuracy' ? classify(fens[ply - 1], fens[ply], looks[ply - 1], looks[ply]) : 'other'
