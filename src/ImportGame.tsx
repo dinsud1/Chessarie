@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pastedFen, problem as wrongPosition } from './free.ts'
 import { importGames, type GameReport } from './games.ts'
 import { isMe, readMe } from './me.ts'
 
@@ -6,7 +7,7 @@ import { isMe, readMe } from './me.ts'
 let kept: GameReport[] = []
 
 /** Pregled bilo koje partije. Ništa se ne sprema, pa tuđe partije ne diraju tvoju statistiku. */
-export default function ImportGame({ onReview }: { onReview: (report: GameReport) => void }) {
+export default function ImportGame({ onReview, onPosition }: { onReview: (report: GameReport) => void; onPosition: (fen: string) => void }) {
   const [list, setList] = useState(kept)
   const [open, setOpen] = useState(kept.length > 0)
   const [text, setText] = useState('')
@@ -15,8 +16,13 @@ export default function ImportGame({ onReview }: { onReview: (report: GameReport
   const [most, setMost] = useState(20)
 
   async function load(input: string) {
-    setBusy(true)
     setProblem('')
+    const fen = pastedFen(input)
+    if (fen) {
+      const wrong = wrongPosition(fen)
+      return wrong ? setProblem(wrong) : onPosition(fen)
+    }
+    setBusy(true)
     try {
       const me = readMe(localStorage)
       const found = await importGames(input, (name) => isMe(me, name))
@@ -32,13 +38,13 @@ export default function ImportGame({ onReview }: { onReview: (report: GameReport
     <section className="variation-panel" aria-label="Import a game">
       <div className="move-toolbar"><button type="button" className={open ? undefined : 'primary'} aria-expanded={open} onClick={() => setOpen(!open)}>Import game</button></div>
       {open && <>
-        <textarea rows={4} aria-label="Game to import" placeholder="Paste a PGN, the moves, or a Lichess game link" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
+        <textarea rows={4} aria-label="Game or position to import" placeholder="Paste a PGN, the moves, a FEN position or a Lichess game link" value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
         <div className="move-toolbar">
-          <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void load(text)}>{busy ? 'Opening…' : 'Review game'}</button>
+          <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void load(text)}>{busy ? 'Opening…' : pastedFen(text) ? 'Analyse position' : 'Review game'}</button>
           <label className="file-button">Open a PGN file<input type="file" accept=".pgn,.txt" disabled={busy} onChange={async (e) => { const box = e.target; const file = await box.files?.[0]?.text(); box.value = ''; if (file !== undefined) void load(file) }} /></label>
         </div>
         {problem && <p role="alert">{problem}</p>}
-        <p className="saved">Your own game or anyone else’s. Imported games are not added to your statistics.</p>
+        <p className="saved">Your own game or anyone else’s. Imported games are not added to your statistics. A FEN opens on the Board with the engine on.</p>
         {list.slice(0, most).map((r) => (
           <article className="game" key={r.id}>
             <span className="result">{/(1-0|0-1|1\/2-1\/2)$/.exec(r.title)?.[0].replaceAll('1/2', '½') ?? '–'}</span>

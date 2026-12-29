@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { emptyFen, erase, freeKey, newFree, place, problem, readFree, shift, withTurn } from '../src/free.ts'
+import { emptyFen, erase, freeKey, newFree, pastedFen, place, problem, readFree, shift, withTurn } from '../src/free.ts'
 
 const start = newFree().fen
 const read = (value) => readFree({ getItem: (key) => (key === freeKey ? value : null) })
@@ -29,6 +29,13 @@ test('impossible positions are explained', () => {
   assert.match(problem(check), /Black is in check/)
   assert.equal(problem(withTurn(check, 'b')), '')
   assert.notEqual(problem('4k3/4K3/8/8/8/8/8/8 w - - 0 1'), '')
+})
+
+test('a pasted FEN is recognised and missing fields are filled in', () => {
+  assert.equal(pastedFen(` ${start}\n`), start)
+  assert.equal(pastedFen('4k3/8/8/8/8/8/4P3/4K3 b'), '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1')
+  assert.equal(problem(pastedFen('4k3/8/8/8/8/8/4P3/4K3')), '')
+  for (const other of ['1. e4 e5', '', 'https://lichess.org/q7ZvsdUF', '[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]']) assert.equal(pastedFen(other), undefined)
 })
 
 test('the saved board survives, damaged data gives a new one', () => {

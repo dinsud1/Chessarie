@@ -29,6 +29,12 @@ function settle(game: Chess, turn = game.turn()) {
   return `${game.fen().split(' ')[0]} ${turn} ${castling || '-'} - 0 1`
 }
 
+/** Prepoznaje zalijepljeni FEN; polja koja nedostaju dopunjava, a valjanost provjerava `problem`. */
+export function pastedFen(text: string): string | undefined {
+  const [board, turn = 'w', castling = '-', passant = '-', half = '0', move = '1'] = text.trim().split(/\s+/)
+  return /^[pnbrqk1-8]+(\/[pnbrqk1-8]+){7}$/i.test(board) ? [board, turn, castling, passant, half, move].join(' ') : undefined
+}
+
 export const withTurn = (fen: string, turn: Color) => settle(loose(fen), turn)
 
 export function erase(fen: string, square: Square) {

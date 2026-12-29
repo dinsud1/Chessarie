@@ -415,6 +415,9 @@ export default function App() {
 
   const stepFree = (at: number) => { if (at >= 0 && at <= free.path.length) changeFree({ ...free, at }) }
 
+  /** Pita prije nego što se izgube potezi ili pozicija sa slobodne ploče. */
+  const leaveBoard = async (question: string, yes: string) => (!free.path.length && free.fen === newFree().fen) || await ask(`${question} The moves and position on ${tab === 'board' ? 'this board' : 'it now'} will be lost.`, [yes, 'Cancel']) === yes
+
   function openBoard() {
     setTab('board'); setPuzzle(null); setSelected(null); setNote('')
   }
@@ -1080,10 +1083,12 @@ export default function App() {
       {freeing && <FreeBoard game={game} setup={placing} onSetup={(next) => { setSelected(null); setSetup(next) }}
         onPlay={(from) => { setSetup(null); changeFree(newFree(from)) }}
         onNew={async () => {
-          if ((free.path.length || free.fen !== newFree().fen) && await ask('Start a new game? The moves and position on this board will be lost.', ['New game', 'Cancel']) !== 'New game') return
-          changeFree(newFree())
+          if (await leaveBoard('Start a new game?', 'New game')) changeFree(newFree())
         }} />}
-      {tab === 'games' && !preview && <ImportGame onReview={openReview} />}
+      {tab === 'games' && !preview && <ImportGame onReview={openReview} onPosition={async (from) => {
+        if (!await leaveBoard('Open this position on the Board?', 'Open position')) return
+        setSetup(null); changeFree(newFree(from)); setEngineOn(true); openBoard()
+      }} />}
       {tab === 'games' && (
         <Games
           key={fresh} on={fen} onPeek={setPeek} onTrack={() => void track()} onAccounts={() => { setMe(readMe(localStorage)); setFresh((n) => n + 1) }}

@@ -10,13 +10,11 @@ test('labels follow the published limits', () => {
     ['best', 'excellent', 'good', 'good', 'inaccuracy', 'inaccuracy', 'mistake', 'mistake', 'blunder', 'blunder'])
 })
 
-test('expected points and accuracy use the Lichess formulas, mate is certain', () => {
+test('expected points use the Lichess formula, mate is certain, and small slips cost far less than blunders', () => {
   assert.equal(expected(0), 0.5)
   assert.ok(Math.abs(expected(100) - 0.591) < 0.001)
   assert.deepEqual([expected(10000), expected(-10000)], [1, 0])
-  assert.ok(Math.abs(accuracyOf(0.6, 0.6) - 100) < 0.01)
-  assert.ok(Math.abs(accuracyOf(0.6, 0.5) - 64.58) < 0.05)
-  assert.equal(accuracyOf(1, 0), 0)
+  assert.deepEqual([[0.6, 0.6], [0.5, 0.6], [0.6, 0.58], [0.6, 0.5], [0.6, 0.4], [1, 0]].map(([a, b]) => Math.round(accuracyOf(a, b))), [100, 100, 91, 13, -55, -80])
 })
 
 test('book stops after the named openings', () => {
@@ -39,11 +37,10 @@ test('mate, black moves and counts are handled from the mover perspective', () =
   assert.ok(white.accuracy < black.accuracy)
 })
 
-test('one bad move costs more than its share of game accuracy', () => {
+test('game accuracy is the average move, never below zero', () => {
   const rows = (...list) => list.flatMap((accuracy) => [{ accuracy, label: 'good' }, { accuracy: 100, label: 'best' }])
-  assert.equal(summary(rows(100, 100), 'w').accuracy, 100)
-  assert.ok(Math.abs(summary(rows(100, 100, 100, 60), 'w').accuracy - 78) < 0.01)
-  assert.equal(summary(rows(100, 100, 100, 60), 'b').accuracy, 100)
-  assert.equal(summary(rows(0, 0), 'w').accuracy, 0)
+  assert.equal(summary(rows(100, 100, 100, -80), 'w').accuracy, 55)
+  assert.equal(summary(rows(100, 100, 100, -80), 'b').accuracy, 100)
+  assert.equal(summary(rows(-80, -80), 'w').accuracy, 0)
   assert.equal(summary([], 'w').accuracy, 0)
 })

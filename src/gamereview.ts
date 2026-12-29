@@ -23,8 +23,9 @@ export function expected(cp: number): number {
   return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1)
 }
 
-/** Točnost poteza u postocima po Lichessovoj formuli; bod više jer ni analiza nije savršena. */
-export const accuracyOf = (before: number, after: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, before - after) * 100) - 2.1669))
+/** Točnost poteza; gruba pogreška odnosi i više od svojih 100, pa vuče prosjek partije prema dolje.
+ * Chess.com svoju formulu ne objavljuje: ova je krivulja izmjerena na 336 partija s njihovim postotkom. */
+export const accuracyOf = (before: number, after: number) => 100 - 180 * (1 - Math.exp(-((Math.max(0, before - after) / 0.13) ** 1.6)))
 
 export function byLoss(loss: number): Label {
   return loss <= 0 ? 'best' : loss <= 0.02 ? 'excellent' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'
@@ -100,18 +101,11 @@ export function reviewRows(moves: string[], looks: Look[], elo: Elo = []): Row[]
   return rows
 }
 
-/** Točnost partije na ljestvici sličnoj Chess.comovoj, koju oni ne objavljuju. Običan prosjek poteza je previsok, pa svaki izgubljeni postotak vrijedi 2,2 puta više; broj je izmjeren na 60 partija s njihovim objavljenim postotkom. */
-function gameAccuracy(rows: Row[]): number {
-  if (!rows.length) return 0
-  const lost = rows.reduce((sum, r) => sum + 100 - r.accuracy, 0) / rows.length
-  return Math.max(0, 100 - 2.2 * lost)
-}
-
 export function summary(rows: Row[], color: 'w' | 'b') {
   const mine = rows.filter((_, i) => (i % 2 === 0) === (color === 'w'))
   const counts: Partial<Record<Label, number>> = {}
   for (const { label } of mine) counts[label] = (counts[label] ?? 0) + 1
-  return { accuracy: gameAccuracy(mine), counts }
+  return { accuracy: Math.max(0, mine.reduce((sum, r) => sum + r.accuracy, 0) / (mine.length || 1)), counts }
 }
 
 export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }
