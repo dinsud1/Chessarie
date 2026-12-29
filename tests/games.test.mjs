@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyGames, downloadGames, habits, importGames, reviewGames } from '../src/games.ts'
+import { applyGames, chessComAccuracy, downloadGames, habits, importGames, reviewGames } from '../src/games.ts'
 
 const book = (variations, side) => [{ name: 'Glavni', side, repertoire: { history: [], variations } }]
 const rep = { w: book({ e4: { e5: { Nf3: {} } } }, 'w'), b: book({ e4: { c5: {} } }, 'b') }
@@ -53,4 +53,22 @@ test('imports any game for review, own or foreign, from PGN, moves or a Lichess 
   await assert.rejects(importGames('https://www.chess.com/game/live/1', mine), /copy the PGN/)
   await assert.rejects(importGames('hello', mine), /No game was found/)
   await assert.rejects(importGames('[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 *', mine), /normal starting position/)
+})
+
+test('Chess.com accuracy is read for the right game and is missing otherwise', async () => {
+  const pgn = `[White "Ana"]\n[Black "Ja"]\n[UTCDate "2026.12.28"]\n[Link "https://www.chess.com/analysis/game/live/191075942456/review?flip=true"]\n\n1. e4 e5 *`
+  const [report] = await importGames(pgn, () => false)
+  const asked = []
+  const answer = (games) => async (url) => { asked.push(url); return new Response(JSON.stringify({ games })) }
+  const url = 'https://www.chess.com/game/live/191075942456'
+  assert.deepEqual(await chessComAccuracy(report, answer([{ url: 'https://www.chess.com/game/live/1' }, { url, accuracies: { white: 39.79, black: 36.89 } }])), [39.79, 36.89])
+  assert.deepEqual(asked, ['https://api.chess.com/pub/player/ana/games/2026/12'])
+  assert.equal(await chessComAccuracy(report, answer([{ url }])), undefined)
+  // Partija preuzeta s Chess.coma ima poveznicu u `id`.
+  assert.deepEqual(await chessComAccuracy({ ...report, link: undefined, id: url }, answer([{ url, accuracies: { white: 1, black: 2 } }])), [1, 2])
+  // Za ostale partije nema zahtjeva.
+  const none = async () => assert.fail('nepotreban zahtjev')
+  assert.equal(await chessComAccuracy({ ...report, link: 'https://lichess.org/q7ZvsdUF' }, none), undefined)
+  assert.equal(await chessComAccuracy({ ...report, day: '' }, none), undefined)
+  await assert.rejects(chessComAccuracy(report, async () => { throw new TypeError('x') }), /not reachable/)
 })
