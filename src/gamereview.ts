@@ -100,33 +100,18 @@ export function reviewRows(moves: string[], looks: Look[], elo: Elo = []): Row[]
   return rows
 }
 
-const deviation = (list: number[]) => {
-  const mean = list.reduce((sum, n) => sum + n, 0) / list.length
-  return Math.sqrt(list.reduce((sum, n) => sum + (n - mean) ** 2, 0) / list.length)
-}
-
-/** Točnost cijele partije kao na Lichessu. Običan prosjek bi je napuhao: potezi u napetim dijelovima nose više, a harmonijska sredina ne da da dobri potezi sakriju grubu pogrešku. */
-function gameAccuracy(rows: Row[], color: 'w' | 'b'): number {
-  const win = [rows[0]?.before ?? 0.5, ...rows.map((r) => r.white)].map((p) => p * 100)
-  const size = Math.max(2, Math.min(8, Math.floor(rows.length / 10)))
-  let count = 0, weights = 0, weighted = 0, inverse = 0
-  for (const [i, { accuracy }] of rows.entries()) {
-    if ((i % 2 === 0) !== (color === 'w')) continue
-    const from = Math.max(0, i - (size - 2))
-    const weight = Math.max(0.5, Math.min(12, deviation(win.slice(from, from + size))))
-    count++
-    weights += weight
-    weighted += accuracy * weight
-    inverse += 1 / Math.max(1, accuracy)
-  }
-  return count ? (weighted / weights + count / inverse) / 2 : 0
+/** Točnost partije na ljestvici sličnoj Chess.comovoj, koju oni ne objavljuju. Običan prosjek poteza je previsok, pa svaki izgubljeni postotak vrijedi 2,2 puta više; broj je izmjeren na 60 partija s njihovim objavljenim postotkom. */
+function gameAccuracy(rows: Row[]): number {
+  if (!rows.length) return 0
+  const lost = rows.reduce((sum, r) => sum + 100 - r.accuracy, 0) / rows.length
+  return Math.max(0, 100 - 2.2 * lost)
 }
 
 export function summary(rows: Row[], color: 'w' | 'b') {
   const mine = rows.filter((_, i) => (i % 2 === 0) === (color === 'w'))
   const counts: Partial<Record<Label, number>> = {}
   for (const { label } of mine) counts[label] = (counts[label] ?? 0) + 1
-  return { accuracy: gameAccuracy(rows, color), counts }
+  return { accuracy: gameAccuracy(mine), counts }
 }
 
 export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }

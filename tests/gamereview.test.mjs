@@ -39,14 +39,11 @@ test('mate, black moves and counts are handled from the mover perspective', () =
   assert.ok(white.accuracy < black.accuracy)
 })
 
-test('game accuracy matches the number Lichess publishes for the same evaluations', () => {
-  // Ocjene i postoci: lichess.org/PrzUVkOi
-  const evals = [18, 43, 51, 52, 68, 55, 25, 60, 64, 103, 47, 99, 75, 85, 88, 83, 85, 80, 75, 134, 37, 52, 38, 47, 47, 65, 67, 73, 71, 61, -42, -45, -50, -42, -42, -57, -60, -71, -173, 81, -222, -224, -231, -87, -100, -10, -413, 529, 515]
-  const win = [15, ...evals].map((cp) => expected(Math.max(-1000, Math.min(1000, cp))))
-  const rows = evals.map((_, i) => {
-    const [before, after] = i % 2 ? [1 - win[i], 1 - win[i + 1]] : [win[i], win[i + 1]]
-    return { before, after, accuracy: accuracyOf(before, after), white: win[i + 1], label: 'good' }
-  })
-  assert.deepEqual(['w', 'b'].map((side) => Math.round(summary(rows, side).accuracy)), [76, 53])
+test('one bad move costs more than its share of game accuracy', () => {
+  const rows = (...list) => list.flatMap((accuracy) => [{ accuracy, label: 'good' }, { accuracy: 100, label: 'best' }])
+  assert.equal(summary(rows(100, 100), 'w').accuracy, 100)
+  assert.ok(Math.abs(summary(rows(100, 100, 100, 60), 'w').accuracy - 78) < 0.01)
+  assert.equal(summary(rows(100, 100, 100, 60), 'b').accuracy, 100)
+  assert.equal(summary(rows(0, 0), 'w').accuracy, 0)
   assert.equal(summary([], 'w').accuracy, 0)
 })
