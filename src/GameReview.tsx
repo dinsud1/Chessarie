@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { idea } from './candidates'
 import { classify } from './classify.ts'
-import { see } from './engine'
+import { forget, see } from './engine'
 import Badge from './Badge.tsx'
 import LineMoves from './LineMoves.tsx'
 import { after, peekable, type Peek } from './peek.ts'
@@ -18,6 +18,7 @@ async function build(report: GameReport, progress: (done: number, total: number)
   const fens = [game.fen()]
   for (const san of report.moves) { game.move(san); fens.push(game.fen()) }
   const looks: Look[] = []
+  forget()
   for (const [i, fen] of fens.entries()) {
     if (stopped()) return null
     progress(i, fens.length)

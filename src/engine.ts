@@ -79,6 +79,11 @@ export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?:
   return job
 }
 
+/** Briše ono što engine pamti od prije, pa ista partija svaki put dobije iste ocjene. */
+export function forget() {
+  queue = queue.then(async () => (await engine)?.worker.postMessage('ucinewgame')).catch(() => {})
+}
+
 /** Ocjena, najbolji potez i druga mogućnost, za oznake poteza. */
 export async function see(fen: string, depth: number) {
   const { lines, best } = await analyse(fen, depth, 2)
