@@ -18,23 +18,27 @@ async function build(report: GameReport, progress: (done: number, total: number)
   const fens = [game.fen()]
   for (const san of report.moves) { game.move(san); fens.push(game.fen()) }
   const looks: Look[] = []
-  forget()
-  for (const [i, fen] of fens.entries()) {
-    if (stopped()) return null
-    progress(i, fens.length)
-    const position = new Chess(fen)
-    if (position.isGameOver()) { looks.push({ cp: position.isCheckmate() ? -mated : 0, best: '', pv: [] }); continue }
-    looks.push(await see(fen, 13))
+  // Drugi prolaz ide od kraja partije, pa griješi drukčije od prvog; prosjek oba bliži je Chess.comu.
+  const again: Look[] = []
+  const order = [...fens.keys()]
+  for (const [pass, turns] of [[looks, order], [again, order.toReversed()]] as const) {
+    forget()
+    for (const [n, i] of turns.entries()) {
+      if (stopped()) return null
+      progress(n + (pass === again ? fens.length : 0), 2 * fens.length)
+      const position = new Chess(fens[i])
+      pass[i] = position.isGameOver() ? { cp: position.isCheckmate() ? -mated : 0, best: '', pv: [] } : await see(fens[i], 13)
+    }
   }
   let rows = reviewRows(report.moves, looks, report.elo)
   // Žrtve plitka analiza često krivo ocijeni, pa se pozicije prije i poslije njih gledaju dublje.
   for (const ply of doubtful(rows, fens).slice(0, 8)) {
     for (const at of [ply, ply + 1]) {
       if (stopped()) return null
-      if (!new Chess(fens[at]).isGameOver()) looks[at] = await see(fens[at], 18)
+      if (!new Chess(fens[at]).isGameOver()) looks[at] = await see(fens[at], 18).catch(() => looks[at]) // Engine rijetko zapne u dubljoj analizi; tada vrijedi prva ocjena.
     }
   }
-  rows = reviewRows(report.moves, looks, report.elo)
+  rows = reviewRows(report.moves, looks, report.elo, again)
   const done = { fens, looks, rows }
   ready.set(report.id, done)
   return done

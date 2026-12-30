@@ -9,7 +9,7 @@ export type Label = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'boo
 export type Look = { cp: number; best: string; pv: string[]; second?: number }
 /** Rejting bijeloga i crnoga, ako je poznat. */
 export type Elo = (number | undefined)[]
-export type Row = { san: string; label: Label; before: number; after: number; accuracy: number; best: string; white: number }
+export type Row = { san: string; label: Label; before: number; after: number; /** Prazno kad je potez bio jedini mogući, pa se ne broji. */ accuracy?: number; best: string; white: number }
 
 /** Naziv i boja oznake. Zelena je samo ovdje, kao na Chess.comu; ostatak sučelja je nema. Crteži su u Badge.tsx. */
 export const labels: Record<Label, [string, string]> = {
@@ -23,9 +23,15 @@ export function expected(cp: number): number {
   return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1)
 }
 
+/** Izgubljeni očekivani bodovi, samo za točnost. Propušten mat vrijedi malo više od dobivene pozicije. */
+export function lossOf(before: number, after: number) {
+  const points = (cp: number) => (isMate(cp) ? (cp > 0 ? 1.06 : -0.06) : 1 / (1 + Math.exp(-0.0039 * cp)))
+  return Math.max(0, points(before) - points(after))
+}
+
 /** Točnost poteza; gruba pogreška odnosi i više od svojih 100, pa vuče prosjek partije prema dolje.
- * Chess.com svoju formulu ne objavljuje: ova je krivulja izmjerena na 336 partija s njihovim postotkom. */
-export const accuracyOf = (before: number, after: number) => 100 - 180 * (1 - Math.exp(-((Math.max(0, before - after) / 0.13) ** 1.6)))
+ * Chess.com svoju formulu ne objavljuje: brojevi su izmjereni na 1936 partija s njihovim postotkom. */
+export const accuracyOf = (loss: number) => 100 - 175 * (1 - Math.exp(-((loss / 0.14) ** 1.5)))
 
 export function byLoss(loss: number): Label {
   return loss <= 0 ? 'best' : loss <= 0.02 ? 'excellent' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'
@@ -72,9 +78,11 @@ export function isGreat({ fen, san, best, before, second }: Moment, earlier?: nu
 /** Žrtve vrijedi provjeriti dublje: plitka analiza ih često ne razumije. */
 export const doubtful = (rows: Row[], fens: string[]) => rows.flatMap((r, i) => (r.label !== 'book' && r.before - r.after <= 0.25 && isSacrifice(fens[i], r.san) ? [i] : []))
 
-export function reviewRows(moves: string[], looks: Look[], elo: Elo = []): Row[] {
+/** `again` je drugi prolaz analize; točnost se računa iz prosjeka oba, a oznake samo iz prvog. */
+export function reviewRows(moves: string[], looks: Look[], elo: Elo = [], again = looks): Row[] {
   const game = new Chess()
-  const played = moves.map((san) => game.move(san))
+  const only: boolean[] = []
+  const played = moves.map((san) => { only.push(game.moves().length === 1); return game.move(san) })
   const fens = [new Chess().fen(), ...played.map((m) => m.after)]
   const book = bookPlies(fens)
   const rows: Row[] = []
@@ -96,7 +104,8 @@ export function reviewRows(moves: string[], looks: Look[], elo: Elo = []): Row[]
     else if (isBrilliant(moment)) label = 'brilliant'
     else if (!recapture && isGreat(moment, earlier)) label = 'great'
     else if (loss >= 0.1 && slip >= 0.1 && before >= winning && (earlier ?? 1) < winning && after >= losing) label = 'miss'
-    rows.push({ san: move.san, label, before, after, accuracy: accuracyOf(before, after), best: now.best, white: move.color === 'w' ? after : 1 - after })
+    const lost = (pass: Look[]) => (uci === pass[i].best ? 0 : lossOf(pass[i].cp, -pass[i + 1].cp))
+    rows.push({ san: move.san, label, before, after, accuracy: only[i] ? undefined : accuracyOf((lost(looks) + lost(again)) / 2), best: now.best, white: move.color === 'w' ? after : 1 - after })
   }
   return rows
 }
@@ -105,7 +114,8 @@ export function summary(rows: Row[], color: 'w' | 'b') {
   const mine = rows.filter((_, i) => (i % 2 === 0) === (color === 'w'))
   const counts: Partial<Record<Label, number>> = {}
   for (const { label } of mine) counts[label] = (counts[label] ?? 0) + 1
-  return { accuracy: Math.max(0, mine.reduce((sum, r) => sum + r.accuracy, 0) / (mine.length || 1)), counts }
+  const scores = mine.flatMap((r) => r.accuracy ?? [])
+  return { accuracy: Math.max(0, scores.reduce((sum, a) => sum + a, 0) / (scores.length || 1)), counts }
 }
 
 export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }

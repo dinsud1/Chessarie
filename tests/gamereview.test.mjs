@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Chess } from 'chess.js'
-import { accuracyOf, bookPlies, byLoss, expected, reviewRows, summary } from '../src/gamereview.ts'
+import { accuracyOf, bookPlies, byLoss, expected, lossOf, reviewRows, summary } from '../src/gamereview.ts'
 
 const look = (cp, best, extra = {}) => ({ cp, best, pv: [best], ...extra })
 
@@ -14,7 +14,8 @@ test('expected points use the Lichess formula, mate is certain, and small slips 
   assert.equal(expected(0), 0.5)
   assert.ok(Math.abs(expected(100) - 0.591) < 0.001)
   assert.deepEqual([expected(10000), expected(-10000)], [1, 0])
-  assert.deepEqual([[0.6, 0.6], [0.5, 0.6], [0.6, 0.58], [0.6, 0.5], [0.6, 0.4], [1, 0]].map(([a, b]) => Math.round(accuracyOf(a, b))), [100, 100, 91, 13, -55, -80])
+  const costs = [[50, 50], [0, 80], [100, 70], [100, 0], [100, -100], [19990, 900], [19990, -19990]].map(([a, b]) => Math.round(accuracyOf(lossOf(a, b))))
+  assert.deepEqual(costs, [100, 100, 85, 24, -40, 30, -75])
 })
 
 test('book stops after the named openings', () => {
@@ -35,6 +36,20 @@ test('mate, black moves and counts are handled from the mover perspective', () =
   const [white, black] = [summary(rows, 'w'), summary(rows, 'b')]
   assert.equal(white.counts.blunder, 1)
   assert.ok(white.accuracy < black.accuracy)
+})
+
+test('the only legal move does not count towards accuracy', () => {
+  // 1.e4 f6 2.Qh5+: g6 je jedini potez.
+  const rows = reviewRows(['e4', 'f6', 'Qh5+', 'g6'], [look(20, 'e2e4'), look(-20, 'e7e5'), look(80, 'd2d4'), look(-50, 'g7g6'), look(50, 'h5e2')])
+  assert.equal(rows[3].accuracy, undefined)
+  assert.equal(summary(rows, 'b').accuracy, rows[1].accuracy)
+})
+
+test('accuracy averages the loss of both passes, labels come from the first', () => {
+  const first = [look(100, 'd2d4'), look(-100, '')], second = [look(100, 'd2d4'), look(0, '')]
+  const row = reviewRows(['e4'], first, [], second)[0]
+  assert.equal(row.accuracy, accuracyOf(lossOf(100, 0) / 2))
+  assert.equal(row.label, reviewRows(['e4'], first)[0].label)
 })
 
 test('game accuracy is the average move, never below zero', () => {
