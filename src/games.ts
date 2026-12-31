@@ -11,8 +11,6 @@ export type GameReport = {
   elo?: (number | undefined)[]
   /** Uvezena partija u kojoj ne igraš ti: samo pregled, bez zadataka. */
   foreign?: true
-  /** Poveznica iz uvezenog PGN-a; kod preuzetih partija ona je `id`. */
-  link?: string
 }
 
 const eloOf = (h: Record<string, string>) => [h.WhiteElo, h.BlackElo].map((n) => Number(n) || undefined)
@@ -109,23 +107,10 @@ export async function importGames(input: string, mine: (name: string) => boolean
     if (h.FEN || !moves.length) return []
     const name = (value: string | undefined, side: string) => (value && value !== '?' ? value : side)
     const white = mine(h.White ?? ''), black = mine(h.Black ?? '')
-    return [{ link: h.Link, elo: eloOf(h), id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
+    return [{ elo: eloOf(h), id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
   })
   if (!found.length) throw new Error(custom ? 'Only games from the normal starting position can be reviewed.' : 'No game was found here. Paste the PGN or just the moves, such as 1. e4 e5 2. Nf3.')
   return found
-}
-
-/** Accuracy bijeloga i crnoga koji je Chess.com sam objavio; nema ga ako partija nije s Chess.coma ili ondje nije pregledana. */
-export async function chessComAccuracy({ id, link = id, title, day }: GameReport, load: typeof fetch = fetch): Promise<[number, number] | undefined> {
-  // Chess.com u PGN od nedavno piše UUID partije, a prije je pisao broj.
-  const game = /chess\.com\/\S*?([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|\d{6,})/.exec(link)?.[1]
-  const [, year, month] = /^(\d{4})\D(\d\d)/.exec(day) ?? []
-  if (!game || !year) return
-  // shortcut: arhiva je po mjesecu završetka, pa partija koja prelazi u novi mjesec ostaje bez broja; po potrebi čitati EndDate.
-  const url = `https://api.chess.com/pub/player/${encodeURIComponent(title.split(' – ')[0].toLowerCase())}/games/${year}/${month}`
-  const { games }: { games: { url: string; uuid?: string; accuracies?: { white: number; black: number } }[] } = await (await get('Chess.com', url, 'there is no such game.', load)).json()
-  const found = games.find((g) => g.uuid === game || g.url.endsWith(`/${game}`))?.accuracies
-  return found && [found.white, found.black]
 }
 
 /** Zadnjih 50 partija s Lichessa ili zadnja dva mjeseca s partijama na Chess.comu. */

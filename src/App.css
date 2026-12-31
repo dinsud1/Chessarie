@@ -309,7 +309,6 @@ summary::-webkit-details-marker { display: none; }
 .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .players > div { display: grid; justify-items: center; gap: 2px; padding: 16px 12px; border-radius: 12px; background: var(--hover); }
 .players span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.players .ours { margin-top: 6px; }
 .players b { font-size: 32px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tally > div { display: grid; grid-template-columns: 1fr 3.5em 26px 3.5em; align-items: center; min-height: 38px; }
 .tally b { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
