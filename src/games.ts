@@ -117,13 +117,14 @@ export async function importGames(input: string, mine: (name: string) => boolean
 
 /** Accuracy bijeloga i crnoga koji je Chess.com sam objavio; nema ga ako partija nije s Chess.coma ili ondje nije pregledana. */
 export async function chessComAccuracy({ id, link = id, title, day }: GameReport, load: typeof fetch = fetch): Promise<[number, number] | undefined> {
-  const game = /chess\.com\/\S*?(\d{6,})/.exec(link)?.[1]
+  // Chess.com u PGN od nedavno piše UUID partije, a prije je pisao broj.
+  const game = /chess\.com\/\S*?([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|\d{6,})/.exec(link)?.[1]
   const [, year, month] = /^(\d{4})\D(\d\d)/.exec(day) ?? []
   if (!game || !year) return
   // shortcut: arhiva je po mjesecu završetka, pa partija koja prelazi u novi mjesec ostaje bez broja; po potrebi čitati EndDate.
   const url = `https://api.chess.com/pub/player/${encodeURIComponent(title.split(' – ')[0].toLowerCase())}/games/${year}/${month}`
-  const { games }: { games: { url: string; accuracies?: { white: number; black: number } }[] } = await (await get('Chess.com', url, 'there is no such game.', load)).json()
-  const found = games.find((g) => g.url.endsWith(`/${game}`))?.accuracies
+  const { games }: { games: { url: string; uuid?: string; accuracies?: { white: number; black: number } }[] } = await (await get('Chess.com', url, 'there is no such game.', load)).json()
+  const found = games.find((g) => g.uuid === game || g.url.endsWith(`/${game}`))?.accuracies
   return found && [found.white, found.black]
 }
 

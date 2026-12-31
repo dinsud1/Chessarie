@@ -66,6 +66,9 @@ test('Chess.com accuracy is read for the right game and is missing otherwise', a
   assert.equal(await chessComAccuracy(report, answer([{ url }])), undefined)
   // Partija preuzeta s Chess.coma ima poveznicu u `id`.
   assert.deepEqual(await chessComAccuracy({ ...report, link: undefined, id: url }, answer([{ url, accuracies: { white: 1, black: 2 } }])), [1, 2])
+  // Noviji PGN ima UUID umjesto broja.
+  const uuid = '23655b3a-04a0-11f2-b7f9-2465a601000f'
+  assert.deepEqual(await chessComAccuracy({ ...report, link: `https://www.chess.com/game/live/${uuid}` }, answer([{ url: 'https://www.chess.com/game/live/601000' }, { url, uuid, accuracies: { white: 58.79, black: 90.76 } }])), [58.79, 90.76])
   // Za ostale partije nema zahtjeva.
   const none = async () => assert.fail('nepotreban zahtjev')
   assert.equal(await chessComAccuracy({ ...report, link: 'https://lichess.org/q7ZvsdUF' }, none), undefined)
