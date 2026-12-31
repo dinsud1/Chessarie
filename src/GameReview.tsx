@@ -144,7 +144,7 @@ export default function GameReview({ report, ply, extra, fen, onPeek, onLine, on
     <section className="variation-panel review" aria-label="Game review">
       {extra.length > 0 ? <Tried key={ply} from={fens[ply]} extra={extra} fen={fen} onPeek={onPeek} onExtra={(line) => onLine(ply, line)} onBack={() => onPly(ply)} />
         : row ? <div className="verdict" key={ply}><Badge label={row.label} /><span><b>{row.san} {article}</b>{why && <p>{why}</p>}</span><ScorePill cp={cp} /></div>
-        : <div className="players">{[white, black].map((name, i) => <div key={i}><span><i className={`turn ${i ? 'b' : 'w'}`} aria-hidden="true" />{name}</span><b>{sides[i].accuracy.toFixed(1)}</b><small>{theirs ? 'Chesserie accuracy' : 'Accuracy'}</small>{theirs && <small className="theirs">Chess.com: <strong>{theirs[i].toFixed(1)}</strong></small>}</div>)}</div>}
+        : <div className="players">{[white, black].map((name, i) => <div key={i}><span><i className={`turn ${i ? 'b' : 'w'}`} aria-hidden="true" />{name}</span><b>{(theirs?.[i] ?? sides[i].accuracy).toFixed(1)}</b><small>{theirs ? 'Chess.com accuracy' : 'Accuracy'}</small>{theirs && <small className="ours">Chesserie: <strong>{sides[i].accuracy.toFixed(1)}</strong></small>}</div>)}</div>}
       {bestLine.length > 0 && !extra.length && <div className="best-line"><small>Best line</small><LineMoves on={fen} from={fens[ply - 1]} line={bestLine} onPeek={onPeek} onPlay={(line) => onLine(ply - 1, line)} /></div>}
       <div className="move-toolbar">
         {ply === 0 && <button type="button" className="primary" onClick={() => onPly(1)}>Start review</button>}
