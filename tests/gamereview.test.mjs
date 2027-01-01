@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Chess } from 'chess.js'
-import { accuracyOf, bookPlies, byLoss, expected, lossOf, reviewRows, summary } from '../src/gamereview.ts'
+import { accuracyOf, bookPlies, byLoss, expected, lossOf, reviewRows, summary, tiltOf } from '../src/gamereview.ts'
 
 const look = (cp, best, extra = {}) => ({ cp, best, pv: [best], ...extra })
 
@@ -32,7 +32,7 @@ test('mate, black moves and counts are handled from the mover perspective', () =
   // Mat u jednom je najbolji potez, ali nije pohvala.
   assert.equal(rows[3].label, 'best')
   assert.equal(rows[3].white, 0)
-  assert.equal(rows[3].accuracy > 99.9, true)
+  assert.equal(rows[3].accuracy, 100 + tiltOf(1))
   const [white, black] = [summary(rows, 'w'), summary(rows, 'b')]
   assert.equal(white.counts.blunder, 1)
   assert.ok(white.accuracy < black.accuracy)
@@ -48,14 +48,20 @@ test('the only legal move does not count towards accuracy', () => {
 test('accuracy averages the loss of both passes, labels come from the first', () => {
   const first = [look(100, 'd2d4'), look(-100, '')], second = [look(100, 'd2d4'), look(0, '')]
   const row = reviewRows(['e4'], first, [], second)[0]
-  assert.equal(row.accuracy, accuracyOf(lossOf(100, 0) / 2))
+  assert.equal(row.accuracy, accuracyOf(lossOf(100, 0) / 2) + tiltOf(1 / (1 + Math.exp(-0.39))))
   assert.equal(row.label, reviewRows(['e4'], first)[0].label)
 })
 
-test('game accuracy is the average move, never below zero', () => {
+test('accuracy is stricter when one side is better but not yet winning, equally for both sides', () => {
+  assert.deepEqual([0.5, 0.68, 0.32, 1, 1.06].map(tiltOf).map((n) => Math.round(n * 10) / 10), [3.8, -7.4, -7.4, -4.8, -4.8])
+  assert.ok(Math.abs(tiltOf(0.55) - 2.15) < 1e-9)
+})
+
+test('game accuracy is the average move, from 0 to 100', () => {
   const rows = (...list) => list.flatMap((accuracy) => [{ accuracy, label: 'good' }, { accuracy: 100, label: 'best' }])
   assert.equal(summary(rows(100, 100, 100, -80), 'w').accuracy, 55)
   assert.equal(summary(rows(100, 100, 100, -80), 'b').accuracy, 100)
   assert.equal(summary(rows(-80, -80), 'w').accuracy, 0)
+  assert.equal(summary(rows(103, 103), 'w').accuracy, 100)
   assert.equal(summary([], 'w').accuracy, 0)
 })

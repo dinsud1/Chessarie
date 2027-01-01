@@ -23,15 +23,27 @@ export function expected(cp: number): number {
   return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1)
 }
 
-/** Izgubljeni očekivani bodovi, samo za točnost. Propušten mat vrijedi malo više od dobivene pozicije. */
+/** Bodovi samo za točnost. Mat vrijedi malo više od dobivene pozicije. */
+const points = (cp: number) => (isMate(cp) ? (cp > 0 ? 1.06 : -0.06) : 1 / (1 + Math.exp(-0.0039 * cp)))
+
+/** Izgubljeni očekivani bodovi, samo za točnost. */
 export function lossOf(before: number, after: number) {
-  const points = (cp: number) => (isMate(cp) ? (cp > 0 ? 1.06 : -0.06) : 1 / (1 + Math.exp(-0.0039 * cp)))
   return Math.max(0, points(before) - points(after))
 }
 
 /** Točnost poteza; gruba pogreška odnosi i više od svojih 100, pa vuče prosjek partije prema dolje.
  * Chess.com svoju formulu ne objavljuje: brojevi su izmjereni na 1936 partija s njihovim postotkom. */
 export const accuracyOf = (loss: number) => 100 - 175 * (1 - Math.exp(-((loss / 0.14) ** 1.5)))
+
+/** Ispravak točnosti po tome koliko je pozicija prije poteza daleko od jednake (0 do 0,5 bodova): kad jedna strana stoji
+ * bolje, a još nije dobila, Chess.com je stroži od nas. Izmjereno na 2568 partija, provjereno na onima koje nisu korištene. */
+const tilt = [[0, 3.8], [0.1, 0.5], [0.18, -7.4], [0.25, -6.8], [0.32, -5.7], [0.38, 0.9], [0.44, 3.6], [0.5, -4.8]]
+export function tiltOf(standing: number) {
+  const away = Math.min(0.5, Math.abs(standing - 0.5))
+  const i = Math.max(1, tilt.findIndex(([x]) => x >= away))
+  const [[x0, y0], [x1, y1]] = [tilt[i - 1], tilt[i]]
+  return y0 + ((y1 - y0) * (away - x0)) / (x1 - x0)
+}
 
 export function byLoss(loss: number): Label {
   return loss <= 0 ? 'best' : loss <= 0.02 ? 'excellent' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'
@@ -105,7 +117,7 @@ export function reviewRows(moves: string[], looks: Look[], elo: Elo = [], again 
     else if (!recapture && isGreat(moment, earlier)) label = 'great'
     else if (loss >= 0.1 && slip >= 0.1 && before >= winning && (earlier ?? 1) < winning && after >= losing) label = 'miss'
     const lost = (pass: Look[]) => (uci === pass[i].best ? 0 : lossOf(pass[i].cp, -pass[i + 1].cp))
-    rows.push({ san: move.san, label, before, after, accuracy: only[i] ? undefined : accuracyOf((lost(looks) + lost(again)) / 2), best: now.best, white: move.color === 'w' ? after : 1 - after })
+    rows.push({ san: move.san, label, before, after, accuracy: only[i] ? undefined : accuracyOf((lost(looks) + lost(again)) / 2) + tiltOf((points(now.cp) + points(again[i].cp)) / 2), best: now.best, white: move.color === 'w' ? after : 1 - after })
   }
   return rows
 }
@@ -115,7 +127,7 @@ export function summary(rows: Row[], color: 'w' | 'b') {
   const counts: Partial<Record<Label, number>> = {}
   for (const { label } of mine) counts[label] = (counts[label] ?? 0) + 1
   const scores = mine.flatMap((r) => r.accuracy ?? [])
-  return { accuracy: Math.max(0, scores.reduce((sum, a) => sum + a, 0) / (scores.length || 1)), counts }
+  return { accuracy: Math.min(100, Math.max(0, scores.reduce((sum, a) => sum + a, 0) / (scores.length || 1))), counts }
 }
 
 export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }
