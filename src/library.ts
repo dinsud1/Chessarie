@@ -52,10 +52,10 @@ export function removeRepertoire(ws: RepertoireWorkspace, side: RepertoireSide):
 }
 
 /** Gotov repertoar uvijek dolazi zasebno. Samo ako je otvoreni posve prazan, puni se on. */
-export function addStarter(ws: RepertoireWorkspace, side: RepertoireSide, name: string, variations: Variations): RepertoireWorkspace {
+export function addStarter(ws: RepertoireWorkspace, side: RepertoireSide, name: string, variations: Variations, extra: Omit<Partial<Repertoire>, 'history' | 'variations'> = {}): RepertoireWorkspace {
   const taken = repertoiresOf(ws, side).map((r) => r.name)
   const free = taken.includes(name) ? `${name} (${taken.filter((n) => n.startsWith(name)).length + 1})` : name
   const empty = !Object.keys(ws.repertoires[side].variations).length
   const next = empty ? renameRepertoire(ws, side, free) : addRepertoire(ws, side, free)
-  return { ...next, activeSide: side, repertoires: { ...next.repertoires, [side]: { ...next.repertoires[side], history: [], variations } } }
+  return { ...next, activeSide: side, repertoires: { ...next.repertoires, [side]: { ...next.repertoires[side], ...extra, history: [], variations } } }
 }

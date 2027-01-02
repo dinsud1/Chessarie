@@ -18,7 +18,8 @@ const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).rep
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(48)))
 export const challenge = async (verifier: string) => base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
 
-export async function login() {
+/** `scope` je dodatno dopuštenje na Lichessu; bez njega prijava nema posebnih ovlasti. */
+export async function login(scope = '') {
   // Preglednik na običnoj http adresi (osim localhosta) ne daje kriptografiju potrebnu za prijavu.
   if (!globalThis.crypto?.subtle) {
     await ask('Connecting to Lichess only works on a secure address (https) or on localhost. You can still load games by typing a username.', ['OK'])
@@ -28,7 +29,7 @@ export async function login() {
   sessionStorage.setItem(pendingKey, JSON.stringify(pending))
   location.href = `https://lichess.org/oauth?${new URLSearchParams({
     response_type: 'code', client_id: client, redirect_uri: returnTo(), state: pending.state,
-    code_challenge_method: 'S256', code_challenge: await challenge(pending.verifier),
+    code_challenge_method: 'S256', code_challenge: await challenge(pending.verifier), ...(scope && { scope }),
   })}`
 }
 

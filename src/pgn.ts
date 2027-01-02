@@ -3,45 +3,58 @@ import type { Repertoire } from './repertoireStorage.ts'
 import { isMark, markOfNag, nags, type Mark } from './marks.ts'
 import { addMove, continuations, type Variations } from './variations.ts'
 
-/** Uvozi poteze, podvarijante i komentare. Postojeće grane i komentari ostaju. */
+/** Uvozi poteze, podvarijante i komentare, a linije iz Lichess studije nazove po njihovu poglavlju. Postojeće grane, nazivi i komentari ostaju. */
 export function importPgn(repertoire: Repertoire, pgn: string) {
   let variations = repertoire.variations
   const notes = { ...repertoire.notes }
   const marks: Record<string, Mark> = { ...repertoire.marks }
+  const { chapters = [] } = repertoire
+  const named = new Map<string, { name: string; path: string[] }>()
   let failed = 0
-  for (const game of pgn.split(/\n(?=\[Event )/)) {
-    if (/\[FEN /.test(game)) { failed++; continue }
+  for (const game of pgn.replace(/\r/g, '').split(/\n(?=\[Event )/)) {
+    if (/^\[FEN /m.test(game)) { failed++; continue }
+    const chapter = /^\[ChapterName "(.*)"\]$/m.exec(game)?.[1].replace(/\\(["\\])/g, '$1').trim()
     const body = game.replace(/^\s*\[.*\]\s*$/gm, '')
-    let path: string[] = []
-    const stack: string[][] = []
+    // `lost` broji poteze od prvog koji se nije mogao pročitati: ostatak te varijante se preskače, a ostale ne.
+    type Spot = { path: string[]; fens: string[]; lost: number }
+    let now: Spot = { path: [], fens: [new Chess().fen()], lost: 0 }
+    const stack: Spot[] = []
+    let broken = false
+    const close = () => { if (chapter && now.path.length) { const key = now.path.join(' '); if (!named.has(key)) named.set(key, { name: chapter, path: now.path }) } }
     for (const token of body.match(/\{[^}]*\}|;[^\n]*|\(|\)|[^\s(){};]+/g) ?? []) {
-      if (token.startsWith('{')) {
-        const text = token.slice(1, -1).replace(/\[%[^\]]*\]/g, '').trim()
-        if (text) notes[path.join(' ')] ??= text
-      } else if (token === '(') {
-        stack.push(path)
-        path = path.slice(0, -1)
+      const key = now.path.join(' ')
+      if (token === '(') {
+        stack.push(now)
+        now = now.lost ? { ...now, lost: now.lost - 1 } : { path: now.path.slice(0, -1), fens: now.fens.slice(0, Math.max(1, now.fens.length - 1)), lost: 0 }
       } else if (token === ')') {
-        path = stack.pop() ?? []
+        close()
+        now = stack.pop() ?? now
+      } else if (token.startsWith('{')) {
+        const text = token.slice(1, -1).replace(/\[%[^\]]*\]/g, '').trim()
+        if (text && !now.lost && !notes[key]?.includes(text)) notes[key] = notes[key] ? `${notes[key]}\n${text}` : text
       } else if (/^(\$\d+|[!?]+)$/.test(token)) {
         const mark = isMark(token) ? token : markOfNag(token)
-        if (mark && path.length) marks[path.join(' ')] ??= mark
+        if (mark && key && !now.lost) marks[key] ??= mark
       } else if (!/^(;.*|\*|1-0|0-1|1\/2-1\/2)$/.test(token)) {
         const suffix = /[!?]+$/.exec(token)?.[0]
         const san = token.replace(/[!?]+$/, '').replace(/^\d+\.+/, '').replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O')
         if (!san) continue
-        const board = new Chess()
-        for (const move of path) board.move(move)
+        if (now.lost) { now = { ...now, lost: now.lost + 1 }; continue }
         try {
-          const move = board.move(san).san
-          variations = addMove(variations, path, move)
-          path = [...path, move]
-          if (isMark(suffix)) marks[path.join(' ')] ??= suffix
-        } catch { failed++; break }
+          if (san === '--') throw new Error('Repertoar nema praznih poteza.')
+          const move = new Chess(now.fens.at(-1)).move(san)
+          variations = addMove(variations, now.path, move.san)
+          now = { path: [...now.path, move.san], fens: [...now.fens, move.after], lost: 0 }
+          if (isMark(suffix)) marks[now.path.join(' ')] ??= suffix
+        } catch { broken = true; now = { ...now, lost: 1 } }
       }
     }
+    close()
+    if (broken) failed++
   }
-  return { repertoire: { ...repertoire, variations, notes, ...(Object.keys(marks).length ? { marks } : {}) }, failed }
+  // Naziv dobiva samo linija koja ga još nema; put usred duže linije nije zasebna linija.
+  const fresh = [...named.values()].filter(({ path }) => !Object.keys(continuations(variations, path)).length && !chapters.some((c) => c.path.every((san, i) => path[i] === san)))
+  return { repertoire: { ...repertoire, variations, notes, ...(Object.keys(marks).length ? { marks } : {}), ...(fresh.length ? { chapters: [...chapters, ...fresh] } : {}) }, failed }
 }
 
 export function exportPgn({ variations, notes = {}, marks = {} }: Repertoire): string {

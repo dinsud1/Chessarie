@@ -9,12 +9,12 @@ import { countMoves } from './variations'
 
 type ListProps = {
   workspace: RepertoireWorkspace; cards: Cards; now: number; training?: boolean
-  onGuide?: () => void; onGames?: () => void
+  onGuide?: () => void; onGames?: () => void; onImport?: () => void
   onSide: (side: RepertoireSide) => void; onOpen: (index: number) => void; onCreate: (name: string) => void
 }
 
 /** Izbor boje i popis repertoara te boje; isti popis služi i za izbor treninga. */
-export default function Library({ workspace, cards, now, training, onGuide, onGames, onSide, onOpen, onCreate }: ListProps) {
+export default function Library({ workspace, cards, now, training, onGuide, onGames, onImport, onSide, onOpen, onCreate }: ListProps) {
   const [name, setName] = useState<string | null>(null)
   const side = workspace.activeSide
   const usable = (color: RepertoireSide) => repertoiresOf(workspace, color).map((r, index) => ({ ...r, index, moves: countMoves(r.repertoire.variations) }))
@@ -54,9 +54,10 @@ export default function Library({ workspace, cards, now, training, onGuide, onGa
           <button type="button" onClick={() => setName(null)}>Cancel</button>
         </form>
       )}
-      {name === null && onGuide && onGames && <div>
+      {name === null && onGuide && onGames && onImport && <div>
         <button type="button" className="row" onClick={onGuide}><span className="san"><b>Help me choose an opening</b><small>Three questions, then a short first lesson</small></span><span>Start</span></button>
         <button type="button" className="row" onClick={onGames}><span className="san"><b>Build from my games</b><small>The lines you already play on Lichess or Chess.com</small></span><span>Start</span></button>
+        <button type="button" className="row" onClick={onImport}><span className="san"><b>Import a repertoire</b><small>From a Lichess study or a PGN</small></span><span>Start</span></button>
       </div>}
     </section>
   )
