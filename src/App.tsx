@@ -16,7 +16,6 @@ import { glide } from './glide.ts'
 import { followMotion, type Motion } from './motion.ts'
 import { addLines, nextDue, pickReply } from './train'
 import Guide from './Guide.tsx'
-import FromGames from './FromGames.tsx'
 import { levelKey, nextLesson, readLevel, starterOf, type Level } from './guide.ts'
 import { statsKey } from './insights.ts'
 import { readMe } from './me.ts'
@@ -148,7 +147,7 @@ export default function App() {
   const [repOpen, setRepOpen] = useState(false)
   const [trainOpen, setTrainOpen] = useState(false)
   /** Na popisu repertoara: vođeni izbor otvaranja ili gradnja iz vlastitih partija. */
-  const [making, setMaking] = useState<'guide' | 'games' | 'import' | null>(null)
+  const [making, setMaking] = useState<'guide' | 'import' | null>(null)
   const [added, setAdded] = useState('')
   const [tip, setTip] = useState<string[]>([])
   const [trials, setTrials] = useState(() => readTrials(localStorage))
@@ -1050,7 +1049,7 @@ export default function App() {
           onPractice={practise}
           onFix={(p) => { setMode('games'); setWanted('own'); setFixing(p.fen); openPuzzle(p) }}
           onLesson={() => openMode('lesson')}
-          guide={<Guide onStart={startLesson} onGames={(color) => { switchSide(color); setTab('rep'); setRepOpen(false); setMaking('games') }} onOwn={(color) => { switchSide(color); setTab('rep'); setRepOpen(false); setMaking(null) }} />}
+          guide={<Guide onStart={startLesson} onOwn={(color) => { switchSide(color); setTab('rep'); setRepOpen(false); setMaking(null) }} />}
           onReview={startReview}
           onPlay={plays[0].open}
           onTrain={(color, path) => {
@@ -1066,7 +1065,7 @@ export default function App() {
       }} onClose={() => { setRepOpen(false); setSelected(null); setNote('') }} onTrain={() => startTraining(activeSide, [])} />}
       {training && <div className="open-bar"><button type="button" className="close" onClick={() => { setTrainOpen(false); setSelected(null); setSlip(null); setNote('') }}><Icon name="back" />Change</button><span className="san"><b><span className={`turn ${activeSide}`} aria-hidden="true" />{books[activeSide][0].name}</b><small>{drill.only ? `One line: ${branchesOf(repertoires[activeSide]).find((b) => b.path.join(' ').startsWith(drill.only!.join(' ')))?.name ?? 'training'}` : 'Training'}</small></span></div>}
       {tab !== 'home' && <header className="panel-head">
-        <h2>{choosing ? 'What do you want to train?' : tab === 'rep' && !repOpen && making ? ({ guide: 'Choose an opening', games: 'Build from my games', import: 'Import a repertoire' })[making] : tab === 'rep' && !repOpen ? 'Repertoires' : { puzzle: modeName(mode), model: 'Model game', review: 'Game Review', games: 'Game Review', ...(coaching && (coach.setup || !coach.path.length) ? { coach: 'Play coach' } : {}) }[tab as string] ?? (placing ? 'Set up a position' : !freeing && repertoires[activeSide].chapters?.find((c) => c.path.join(' ') === (training || playing ? drillPath : at).join(' '))?.name || !puzzle && game.history({ verbose: true }).reduce((name, m) => openings[m.after.split(' ').slice(0, 4).join(' ')] ?? name, '') || (training ? 'Training' : playing ? 'Play computer' : coaching ? 'Play coach' : freeing && free.fen !== newFree().fen ? 'Your position' : 'Starting position'))}</h2>
+        <h2>{choosing ? 'What do you want to train?' : tab === 'rep' && !repOpen && making ? ({ guide: 'Choose an opening', import: 'Import a repertoire' })[making] : tab === 'rep' && !repOpen ? 'Repertoires' : { puzzle: modeName(mode), model: 'Model game', review: 'Game Review', games: 'Game Review', ...(coaching && (coach.setup || !coach.path.length) ? { coach: 'Play coach' } : {}) }[tab as string] ?? (placing ? 'Set up a position' : !freeing && repertoires[activeSide].chapters?.find((c) => c.path.join(' ') === (training || playing ? drillPath : at).join(' '))?.name || !puzzle && game.history({ verbose: true }).reduce((name, m) => openings[m.after.split(' ').slice(0, 4).join(' ')] ?? name, '') || (training ? 'Training' : playing ? 'Play computer' : coaching ? 'Play coach' : freeing && free.fen !== newFree().fen ? 'Your position' : 'Starting position'))}</h2>
         {tab !== 'games' && !choosing && !placing && !(coaching && coach.setup) && (tab !== 'rep' || repOpen) && <p className="turn-line" aria-live="polite"><span className={`turn ${game.turn()}`} aria-hidden="true" />{game.turn() === 'w' ? 'White to move' : 'Black to move'}</p>}
         {!note && teach && <p role="status">New move: play {teach}. The arrow shows it.</p>}
         {note && <p role="status" data-tone={note.startsWith('Not ') ? 'bad' : note.startsWith('Correct') ? 'good' : undefined}>{note}</p>}
@@ -1198,13 +1197,11 @@ export default function App() {
           {allDue > today && <p className="saved">{allDue} waiting in total. The backlog is spread over the next days.</p>}
         </section>
       )}
-      {tab === 'rep' && !repOpen && making === 'guide' && <section className="variation-panel" aria-label="Choose an opening"><Guide side={activeSide} onStart={startLesson} onGames={(color) => { switchSide(color); setMaking('games') }} onOwn={(color) => { switchSide(color); setMaking(null) }} onCancel={() => setMaking(null)} /></section>}
-      {tab === 'rep' && !repOpen && making === 'games' && <FromGames on={fen} onPeek={setPeek} side={activeSide} onSide={switchSide} onAccounts={() => setMe(readMe(localStorage))} onCancel={() => setMaking(null)}
-        onAdd={(lines) => { updateWorkspace(addReady(workspace, activeSide, 'From my games', addLines({}, lines))); openRepertoire() }} />}
+      {tab === 'rep' && !repOpen && making === 'guide' && <section className="variation-panel" aria-label="Choose an opening"><Guide side={activeSide} onStart={startLesson} onOwn={(color) => { switchSide(color); setMaking(null) }} onCancel={() => setMaking(null)} /></section>}
       {tab === 'rep' && !repOpen && making === 'import' && <ImportRepertoire side={activeSide} onSide={switchSide} onCancel={() => setMaking(null)}
         onAdd={(name, { variations, ...extra }) => { updateWorkspace(addReady(workspace, activeSide, name, variations, extra)); openRepertoire() }} />}
       {tab === 'rep' && !repOpen && !making && <>
-        <Library key={activeSide} onGuide={() => setMaking('guide')} onGames={() => setMaking('games')} onImport={() => setMaking('import')} workspace={workspace} cards={cards} now={openedAt} onSide={switchSide}
+        <Library key={activeSide} onGuide={() => setMaking('guide')} onImport={() => setMaking('import')} workspace={workspace} cards={cards} now={openedAt} onSide={switchSide}
           onOpen={(index) => { updateWorkspace(selectRepertoire(workspace, activeSide, index)); openRepertoire() }}
           onCreate={(name) => { updateWorkspace(addRepertoire(workspace, activeSide, name)); openRepertoire() }} />
         <section className="variation-panel" aria-label="More">

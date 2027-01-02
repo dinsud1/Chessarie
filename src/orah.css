@@ -34,14 +34,13 @@ button, select, input, textarea, .file-button, .board, .board .square, .eval, .e
 .flyout > div [aria-current] .icon, .flyout .san small { color: var(--muted); }
 
 /* Redovi: puna širina, odvojeni razmakom umjesto crtom. */
-.panel .row, .panel .habit > button:first-child, .panel .opening-row, .panel .candidate, .panel .pick { border: 0; background: var(--hover); margin-bottom: 4px; }
+.panel .row, .panel .habit > button:first-child, .panel .opening-row, .panel .candidate { border: 0; background: var(--hover); margin-bottom: 4px; }
 .panel .row:hover:enabled, .panel .opening-row:hover:enabled, .panel .candidate:hover:enabled, .panel .habit > button:first-child:hover:enabled { background: color-mix(in srgb, var(--hover) 92%, var(--ink)); }
 .panel .row { min-height: 52px; }
 .panel .candidate { min-height: 52px; margin-bottom: 3px; }
 .panel .row-head { border: 0; }
 .panel .habits { border: 0; }
 .panel .habit[data-chosen] > button:first-child { background: var(--chosen); }
-.panel .pick { padding-inline: 14px; }
 .san b { font-weight: 500; }
 .colors button { min-height: 64px; }
 

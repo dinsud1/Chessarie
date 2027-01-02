@@ -183,10 +183,6 @@ summary::-webkit-details-marker { display: none; }
 .panel .guide .row { width: calc(100% + 2 * var(--pad)); }
 .guide .colors { margin-bottom: 4px; }
 .guide > .quiet { justify-self: start; padding-left: 0; }
-.pick { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
-.pick .san { flex: 1; }
-.pick .san small { white-space: normal; }
-.pick .bad { color: var(--bad); }
 .brushes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 420px; }
 .brushes button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; background: #7f8f9b; color: #15191b; }
 .brushes button:hover:enabled { background: #93a2ad; }

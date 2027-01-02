@@ -3,10 +3,10 @@ import { levels, type Level } from './guide.ts'
 import { starters, type Starter } from './starters.ts'
 
 type Side = 'w' | 'b'
-type Props = { side?: Side; onStart: (starter: Starter, level: Level) => void; onGames: (side: Side) => void; onOwn: (side: Side) => void; onCancel?: () => void }
+type Props = { side?: Side; onStart: (starter: Starter, level: Level) => void; onOwn: (side: Side) => void; onCancel?: () => void }
 
 /** Tri pitanja i odmah prva lekcija: boja, razina, otvaranje. */
-export default function Guide({ side: first, onStart, onGames, onOwn, onCancel }: Props) {
+export default function Guide({ side: first, onStart, onOwn, onCancel }: Props) {
   const [side, setSide] = useState<Side | undefined>(first)
   const [level, setLevel] = useState<Level>()
   const row = (title: string, small: string, onClick: () => void) => (
@@ -27,7 +27,6 @@ export default function Guide({ side: first, onStart, onGames, onOwn, onCancel }
         <h3>{first ? '2 of 2' : '3 of 3'}: What do you want to play as {side === 'w' ? 'White' : 'Black'}?</h3>
         <div>
           {starters.filter((s) => s.side === side).map((s) => row(s.name, s.about, () => onStart(s, level)))}
-          {row('Build from my games', 'The lines you already play on Lichess or Chess.com', () => onGames(side))}
           {row('My own moves', 'Start empty and play them on the board', () => onOwn(side))}
         </div>
       </>}
