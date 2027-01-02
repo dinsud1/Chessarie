@@ -54,3 +54,12 @@ test('imports any game for review, own or foreign, from PGN, moves or a Lichess 
   await assert.rejects(importGames('hello', mine), /No game was found/)
   await assert.rejects(importGames('[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 *', mine), /normal starting position/)
 })
+
+test('evaluations in a Lichess PGN are read, also when Lichess writes two comments in a row', async () => {
+  const pgn = (site, second = '[%eval 0.82]') => `[Event "x"]\n[Site "${site}"]\n\n1. f3 { [%eval -0.5] } 1... e5?! { (0.1 → 0.8) Inaccuracy. } { ${second} } (1... d5 { [%eval 0.1] }) 2. g4 { [%eval #-1] } 2... Qh4# { [%eval #0] } 0-1`
+  const read = async (text) => (await importGames(text, () => false))[0]
+  assert.deepEqual((await read(pgn('https://lichess.org/abcdefgh'))).evals, [15, -50, 82, -20000, -20000])
+  // Nepotpune ocjene i ocjene s drugih stranica ne vrijede.
+  assert.equal((await read(pgn('https://lichess.org/abcdefgh', 'hi'))).evals, undefined)
+  assert.equal((await read(pgn('https://example.org'))).evals, undefined)
+})

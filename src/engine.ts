@@ -38,8 +38,13 @@ async function start() {
 /** Prekida samo analizu koju korisnik gleda uživo. */
 export const stopLive = () => stopCurrent?.()
 
+/** Lichess za analizu partije ne zadaje dubinu, nego milijun pozicija po potezu (lila, modules/fishnet, Work.scala). */
+const positions = 1_000_000
+/** Umjesto dubine: samo ta granica, kao na Lichessu. */
+export const likeLichess = 99
+
 /** Ocjena iz perspektive strane na potezu. Zahtjevi idu jedan po jedan. */
-export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?: (e: Evaluation) => void, elo?: number): Promise<Evaluation> {
+export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?: (e: Evaluation) => void, elo?: number, nodes?: number): Promise<Evaluation> {
   const job = queue.then(async () => {
     engine ??= start()
     const { worker, name } = await engine.catch((error) => { engine = undefined; throw error })
@@ -47,7 +52,8 @@ export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?:
       const lines: Line[] = []
       let reached = 0
       const fail = () => { worker.terminate(); engine = undefined; reject(new Error('The engine is not responding.')) }
-      let timer = setTimeout(fail, 20000)
+      // Kad je stranica u pozadini, preglednik engine uspori i 50 puta; kraći rok bi prekidao ispravnu analizu.
+      let timer = setTimeout(fail, 90000)
       const result = (best: string) => ({ cp: lines[0]?.cp ?? 0, best, lines: [...lines], depth: reached, name })
       worker.onerror = () => { clearTimeout(timer); fail() }
       worker.onmessage = ({ data }) => {
@@ -64,7 +70,7 @@ export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?:
         if (text.startsWith('bestmove')) {
           stopCurrent = undefined
           resolve(result(text.split(' ')[1]))
-        } else timer = setTimeout(fail, 20000)
+        } else timer = setTimeout(fail, 90000)
       }
       stopCurrent = onInfo && (() => worker.postMessage('stop'))
       worker.postMessage(`setoption name MultiPV value ${count}`)
@@ -72,7 +78,7 @@ export function analyse(fen: string, depth = 12, count = 1, skill = 20, onInfo?:
       worker.postMessage(`setoption name UCI_LimitStrength value ${elo !== undefined}`)
       if (elo !== undefined) worker.postMessage(`setoption name UCI_Elo value ${elo}`)
       worker.postMessage(`position fen ${fen}`)
-      worker.postMessage(`go depth ${depth}`)
+      worker.postMessage(`go depth ${depth}${nodes ? ` nodes ${nodes}` : ''}`)
     })
   })
   queue = job.catch(() => {})
@@ -84,8 +90,15 @@ export function forget() {
   queue = queue.then(async () => (await engine)?.worker.postMessage('ucinewgame')).catch(() => {})
 }
 
-/** Ocjena, najbolji potez i druga mogućnost, za oznake poteza. */
-export async function see(fen: string, depth: number) {
-  const { lines, best } = await analyse(fen, depth, 2)
-  return { cp: lines[0]?.cp ?? 0, best, pv: lines[0]?.pv ?? [], second: lines[1]?.cp as number | undefined }
+/** Ocjena, najbolji potez i druga mogućnost, za oznake poteza. Granica pozicija čuva od rijetkih pozicija u kojima
+ * zadana dubina traje desetke puta dulje, a točnost partije zbog nje nije lošija. */
+export async function see(fen: string, depth: number): Promise<{ cp: number; best: string; pv: string[]; second?: number }> {
+  if (depth === likeLichess) {
+    // Kao Lichess, traži samo najbolji potez; druga mogućnost, potrebna oznakama, dolazi iz kratkog pogleda prije toga.
+    const short = await see(fen, 13)
+    const { cp, best, lines } = await analyse(fen, depth, 1, 20, undefined, undefined, positions)
+    return { cp, best, pv: lines[0]?.pv ?? [], second: best === short.best ? short.second : short.cp }
+  }
+  const { lines, best } = await analyse(fen, depth, 2, 20, undefined, undefined, positions)
+  return { cp: lines[0]?.cp ?? 0, best, pv: lines[0]?.pv ?? [], second: lines[1]?.cp }
 }

@@ -154,7 +154,7 @@ export function lichessAccuracy(cps: number[]): [number, number] {
 }
 
 /** `deep` su potezi nakon dublje analize; tek tada se točnost računa u stilu Chess.coma. */
-export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[]; deep?: Row[] }
+export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[]; depth: number; deep?: Row[] }
 /** Gotovi pregledi ostaju dok je stranica otvorena. */
 export const ready = new Map<string, Reviewed>()
 export const reviewOf = (id: string) => ready.get(id)

@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { cardOf, record, type Cards } from './schedule.ts'
+import { mated } from './score.ts'
 import type { Variations } from './variations.ts'
 import type { Parked } from './library.ts'
 import type { RepertoireSide } from './repertoireStorage.ts'
@@ -11,15 +12,33 @@ export type GameReport = {
   elo?: (number | undefined)[]
   /** Uvezena partija u kojoj ne igraš ti: samo pregled, bez zadataka. */
   foreign?: true
+  /** Lichessove ocjene svih pozicija iz perspektive bijeloga, ako ih PGN ima; daju isti postotak kao na Lichessu. */
+  evals?: number[]
 }
 
 const eloOf = (h: Record<string, string>) => [h.WhiteElo, h.BlackElo].map((n) => Number(n) || undefined)
+
+/** Ocjene iz PGN-a vrijede samo ako ih ima svaki potez; završni mat ih ponekad nema. Početnu poziciju Lichess ocjenjuje s 15. */
+function evalsOf(game: Chess): { evals?: number[] } {
+  if (!game.getHeaders().Site?.includes('lichess.org')) return {}
+  const found = new Map(game.getComments().map(({ fen, comment }) => [fen, /\[%eval (#?)(-?[\d.]+)/.exec(comment ?? '')]))
+  const evals = [15]
+  for (const move of game.history({ verbose: true })) {
+    const value = found.get(move.after)
+    if (!value) { if (move.san.endsWith('#')) break; return {} }
+    // „#0” je mat na ploči, a dao ga je onaj tko je upravo vukao.
+    evals.push(value[1] ? ((value[2] === '0' ? move.color === 'b' : value[2].startsWith('-')) ? -mated : mated) : Math.round(Number(value[2]) * 100))
+  }
+  return { evals }
+}
+/** Lichess uz potez zna staviti dva komentara zaredom, a chess.js čita samo jedan. */
+const joined = (pgn: string) => pgn.replace(/\}\s*\{/g, ' ')
 
 export function reviewGames(pgn: string, user: string, books: Record<RepertoireSide, Parked[]>): GameReport[] {
   const name = user.trim().toLowerCase()
   return pgn.split(/\n(?=\[Event )/).flatMap((text): GameReport[] => {
     const game = new Chess()
-    try { game.loadPgn(text) } catch { return [] }
+    try { game.loadPgn(joined(text)) } catch { return [] }
     const h = game.getHeaders()
     const color = h.White?.toLowerCase() === name ? 'w' : h.Black?.toLowerCase() === name ? 'b' : null
     const moves = game.history()
@@ -38,7 +57,7 @@ export function reviewGames(pgn: string, user: string, books: Record<RepertoireS
     const mine = (i % 2 === 0) === (color === 'w')
     const kind = !expected.length || i === moves.length ? 'end' : mine ? 'you' : 'gap'
     const won = { '1-0': 'w', '0-1': 'b' }[h.Result ?? '']
-    return [{ elo: eloOf(h), day: h.UTCDate || h.Date || '', time: h.UTCTime || '', score: won ? Number(won === color) : h.Result === '1/2-1/2' ? 0.5 : null, id: h.Link || h.Site?.startsWith('http') && h.Site || moves.join(' '), book, bookName: books[color][book].name, title: `${h.White} – ${h.Black} ${h.Result ?? ''}`, color, moves, path: moves.slice(0, i), played: moves[i], expected, kind }]
+    return [{ elo: eloOf(h), ...evalsOf(game), day: h.UTCDate || h.Date || '', time: h.UTCTime || '', score: won ? Number(won === color) : h.Result === '1/2-1/2' ? 0.5 : null, id: h.Link || h.Site?.startsWith('http') && h.Site || moves.join(' '), book, bookName: books[color][book].name, title: `${h.White} – ${h.Black} ${h.Result ?? ''}`, color, moves, path: moves.slice(0, i), played: moves[i], expected, kind }]
   })
 }
 
@@ -100,14 +119,14 @@ export async function importGames(input: string, mine: (name: string) => boolean
   let custom = false
   const found = text.split(/\n(?=\[Event )/).flatMap((pgn): GameReport[] => {
     const game = new Chess()
-    try { game.loadPgn(pgn.trim().replace(/½-½/g, '1/2-1/2')) } catch { return [] }
+    try { game.loadPgn(joined(pgn).trim().replace(/½-½/g, '1/2-1/2')) } catch { return [] }
     const h = game.getHeaders()
     const moves = game.history()
     if (h.FEN) custom = true
     if (h.FEN || !moves.length) return []
     const name = (value: string | undefined, side: string) => (value && value !== '?' ? value : side)
     const white = mine(h.White ?? ''), black = mine(h.Black ?? '')
-    return [{ elo: eloOf(h), id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
+    return [{ elo: eloOf(h), ...evalsOf(game), id: `import ${h.White} ${h.Black} ${moves.join(' ')}`, title: `${name(h.White, 'White')} – ${name(h.Black, 'Black')} ${h.Result ?? ''}`, color: black && !white ? 'b' : 'w', book: 0, bookName: '', day: (h.UTCDate || h.Date || '').replace(/^\?.*/, ''), score: null, moves, path: [], expected: [], kind: 'end', ...(white || black ? {} : { foreign: true }) }]
   })
   if (!found.length) throw new Error(custom ? 'Only games from the normal starting position can be reviewed.' : 'No game was found here. Paste the PGN or just the moves, such as 1. e4 e5 2. Nf3.')
   return found
@@ -117,7 +136,7 @@ export async function importGames(input: string, mine: (name: string) => boolean
 export async function downloadGames(site: Site, user: string, load: typeof fetch = fetch): Promise<string> {
   const page = (url: string) => get(site, url, 'there is no user with that name.', load)
   const name = encodeURIComponent(user.trim().toLowerCase())
-  if (site === 'Lichess') return (await page(`https://lichess.org/api/games/user/${name}?max=50`)).text()
+  if (site === 'Lichess') return (await page(`https://lichess.org/api/games/user/${name}?max=50&evals=true`)).text()
   const { archives }: { archives: string[] } = await (await page(`https://api.chess.com/pub/player/${name}/games/archives`)).json()
   const months: string[] = []
   for (const url of archives.slice(-2).reverse()) months.push((await (await page(`${url}/pgn`)).text()).trim())
