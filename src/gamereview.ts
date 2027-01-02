@@ -130,7 +130,31 @@ export function summary(rows: Row[], color: 'w' | 'b') {
   return { accuracy: Math.min(100, Math.max(0, scores.reduce((sum, a) => sum + a, 0) / (scores.length || 1))), counts }
 }
 
-export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[] }
+const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length
+
+/** Točnost bijeloga i crnoga po Lichessovoj formuli (lila, AccuracyPercent.scala): prosjek težinske sredine, u kojoj napeti
+ * dijelovi partije vrijede više, i harmonijske, koja kažnjava slabe poteze. `cps` su ocjene svih pozicija iz perspektive bijeloga. */
+export function lichessAccuracy(cps: number[]): [number, number] {
+  const wins = cps.map((cp) => 100 * expected(Math.max(-1000, Math.min(1000, cp))))
+  const size = Math.max(2, Math.min(8, Math.floor((cps.length - 1) / 10)))
+  const moves = wins.slice(1).map((after, i) => {
+    const lost = (i % 2 === 0 ? 1 : -1) * (wins[i] - after)
+    const from = Math.max(0, i - size + 2)
+    const near = wins.slice(from, from + size)
+    const spread = Math.sqrt(mean(near.map((w) => (w - mean(near)) ** 2)))
+    return { accuracy: lost <= 0 ? 100 : Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * lost) - 2.166924740191411)), weight: Math.max(0.5, Math.min(12, spread)) }
+  })
+  const side = (color: number) => {
+    const mine = moves.filter((_, i) => i % 2 === color)
+    if (!mine.length) return 0
+    const weighted = mean(mine.map((m) => m.accuracy * m.weight)) / mean(mine.map((m) => m.weight))
+    return (weighted + 1 / mean(mine.map((m) => 1 / Math.max(1, m.accuracy)))) / 2
+  }
+  return [side(0), side(1)]
+}
+
+/** `deep` su potezi nakon dublje analize; tek tada se točnost računa u stilu Chess.coma. */
+export type Reviewed = { fens: string[]; looks: Look[]; rows: Row[]; deep?: Row[] }
 /** Gotovi pregledi ostaju dok je stranica otvorena. */
 export const ready = new Map<string, Reviewed>()
 export const reviewOf = (id: string) => ready.get(id)

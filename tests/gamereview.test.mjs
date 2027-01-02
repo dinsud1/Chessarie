@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Chess } from 'chess.js'
-import { accuracyOf, bookPlies, byLoss, expected, lossOf, reviewRows, summary, tiltOf } from '../src/gamereview.ts'
+import { accuracyOf, bookPlies, byLoss, expected, lichessAccuracy, lossOf, reviewRows, summary, tiltOf } from '../src/gamereview.ts'
 
 const look = (cp, best, extra = {}) => ({ cp, best, pv: [best], ...extra })
 
@@ -64,4 +64,12 @@ test('game accuracy is the average move, from 0 to 100', () => {
   assert.equal(summary(rows(-80, -80), 'w').accuracy, 0)
   assert.equal(summary(rows(103, 103), 'w').accuracy, 100)
   assert.equal(summary([], 'w').accuracy, 0)
+})
+
+test('Lichess accuracy matches the percentages Lichess itself gives for the same evaluations', () => {
+  // Ocjene i postotak: https://lichess.org/wGuqqJ5C
+  const cps = [15, 23, 82, 62, 65, 71, 72, 65, 70, 17, 36, 40, 50, 12, 8, 8, -1, 0, 59, -25, 676, 530, 501, 511, 525, 444, 864, 559, 583, 559, 809, 626, 771, 719, 738, 743, 934, 957, 1214, 1254, 20000, 2154]
+  assert.deepEqual(lichessAccuracy(cps).map(Math.round), [90, 71])
+  assert.deepEqual(lichessAccuracy([15]), [0, 0])
+  assert.deepEqual(lichessAccuracy([15, 15, 15]), [100, 100])
 })
