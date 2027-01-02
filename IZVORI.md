@@ -11,7 +11,8 @@ Chesserie’s own code, sounds, “Chesserie” pieces and icon: GPL-3.0-or-late
 | Chessnut pieces in `src/piecesets.css` ([source](https://github.com/LexLuengas/chessnut-pieces)) | Alexis Luengas | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | Opening names in `src/openings.ts` ([source](https://github.com/lichess-org/chess-openings)) | Lichess | CC0-1.0 |
 | Opening results by rating in `public/stats` ([source](https://database.lichess.org/)) | Lichess players, counted by Chesserie with `tools/` | CC0-1.0 |
-| Hanken Grotesk typeface | Alfredo Marco Pradil, Hanken Design Co. | [OFL-1.1](licenses/hanken-grotesk-OFL-1.1.txt) |
+| Figtree typeface in `src/fonts` ([source](https://github.com/erikdkennedy/figtree)) | Erik Kennedy and contributors | [OFL-1.1](src/fonts/figtree-LICENSE.txt) |
+| Urbanist typeface in `src/fonts` ([source](https://github.com/coreyhu/Urbanist)) | Corey Hu and contributors | [OFL-1.1](src/fonts/urbanist-LICENSE.txt) |
 | chess.js | Jeff Hlywa | [BSD-2-Clause](licenses/chess.js-BSD-2-Clause.txt) |
 | React | Meta and contributors | [MIT](licenses/react-MIT.txt) |
 

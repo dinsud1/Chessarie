@@ -1,12 +1,12 @@
 # Chesserie
 
-A free chess repertoire app that runs in your browser, on a computer or phone, and offline: https://noasudaric-commits.github.io/linija/
+A free chess repertoire app that runs in your browser, on a computer or phone, and offline: https://dinsud1.github.io/Chessarie/
 
-- **Repertoire:** any number of repertoires for White and Black. Try moves on the board and save the ones you want to keep. See what masters and players of a chosen rating play, with Stockfish evaluations.
+- **Repertoire:** any number of repertoires for White and Black. Try moves on the board and save the ones you want to keep. See what masters and players of a chosen rating play, with Stockfish evaluations. Import a repertoire from a Lichess study or a PGN.
 - **Training:** spaced repetition of the repertoire you choose. The opponent sometimes makes a mistake for you to punish.
-- **Games:** link Lichess and Chess.com, review games move by move and see where you leave your repertoire.
-- **Puzzles:** classic Lichess puzzles, positions from your repertoire and mistakes from your own games.
-- **Play:** a bot from about 800 to 3000.
+- **Game Review:** link Lichess and Chess.com or import a game, review it move by move at the depth you choose, and see where you leave your repertoire. Accuracy uses the Lichess formula. Deeper analysis adds our own estimate in the style of Chess.com.
+- **Puzzles:** classic Lichess puzzles, positions from your repertoire, mistakes from your own games and a daily lesson.
+- **Play:** a bot from about 800 to 3000, or a coach that explains moves while you play.
 
 Your data stays in your browser. See the [privacy policy](PRIVATNOST.md).
 

@@ -9,7 +9,7 @@
 [data-theme='light'] { color-scheme: light; }
 [data-theme='auto'] { color-scheme: light dark; }
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; font: 15px/23px 'Hanken Grotesk', 'Avenir Next', system-ui, sans-serif; color: var(--ink); background: var(--ground); }
+body { margin: 0; font: 15px/23px 'Figtree', system-ui, sans-serif; color: var(--ink); background: var(--ground); }
 [hidden] { display: none !important; }
 h1, h2, h3, h4, p { margin: 0; font-size: inherit; line-height: inherit; }
 h2 { font-size: 28px; line-height: 34px; font-weight: 500; letter-spacing: -.015em; text-wrap: balance; }
